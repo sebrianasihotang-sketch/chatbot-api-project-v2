@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
+const AI_RATE_LIMIT = 20;
+const AI_RATE_WINDOW_MS = 60_000;
+const aiRequestTimes = [];
 
 const COURSE_MODULES = {
   P09: {
@@ -59,9 +62,22 @@ function loadEnvironmentFile() {
 
 loadEnvironmentFile();
 
+function isPlaceholderAPIKey(value) {
+  const normalized = String(value || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  return !normalized || normalized.startsWith('your') || [
+    'isiapikeyandadisini',
+    'apikey',
+    'geminiapikey',
+    'openaikey',
+    'openaapikey',
+    'placeholder',
+    'changeme'
+  ].includes(normalized);
+}
+
 function getAIAPIKey() {
   const environmentKey = (process.env.OPENAI_API_KEY || '').trim();
-  if (environmentKey && !/^(isi_api_key_anda_di_sini|your_api_key_here)$/i.test(environmentKey)) {
+  if (!isPlaceholderAPIKey(environmentKey)) {
     return environmentKey;
   }
 
@@ -76,7 +92,7 @@ function getAIAPIKey() {
   const match = contents.match(/^\s*OPENAI_API_KEY\s*=\s*(.*?)\s*$/im);
   if (!match) return '';
   const fileKey = match[1].replace(/^(['"])(.*)\1$/, '$2').trim();
-  if (!fileKey || /^(isi_api_key_anda_di_sini|your_api_key_here)$/i.test(fileKey)) return '';
+  if (isPlaceholderAPIKey(fileKey)) return '';
   return fileKey;
 }
 
@@ -271,18 +287,39 @@ class AIServiceError extends Error {
   }
 }
 
+function reserveAIRequest() {
+  const now = Date.now();
+  while (aiRequestTimes.length && aiRequestTimes[0] <= now - AI_RATE_WINDOW_MS) {
+    aiRequestTimes.shift();
+  }
+  if (aiRequestTimes.length >= AI_RATE_LIMIT) {
+    return Math.ceil((aiRequestTimes[0] + AI_RATE_WINDOW_MS - now) / 1000);
+  }
+  aiRequestTimes.push(now);
+  return 0;
+}
+
 async function generateAIReply(message, messages, persona) {
   const apiKey = getAIAPIKey();
   if (!apiKey) {
     throw new AIServiceError(
       503,
       'AI_NOT_CONFIGURED',
-      'Pertanyaan ini belum tercakup dalam panduan lokal. Untuk jawaban AI yang lebih luas, isi OPENAI_API_KEY yang valid pada .env (serta sesuaikan OPENAI_BASE_URL dan OPENAI_MODEL bila memakai penyedia lain), lalu mulai ulang server. Jangan bagikan kunci API.'
+      'Pertanyaan ini belum tercakup dalam materi lokal. AI umum belum aktif karena OPENAI_API_KEY belum diatur. Di Vercel, tambahkan key pada Project Settings → Environment Variables, lalu deploy ulang. Jangan masukkan key ke kode frontend atau membagikannya.'
     );
   }
 
-  const baseURL = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
-  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+  const retryAfter = reserveAIRequest();
+  if (retryAfter > 0) {
+    throw new AIServiceError(
+      429,
+      'AI_RATE_LIMITED',
+      `Batas 20 permintaan AI per menit tercapai. Coba lagi dalam ${retryAfter} detik.`
+    );
+  }
+
+  const baseURL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/').replace(/\/+$/, '');
+  const model = process.env.OPENAI_MODEL || 'gemini-4-hydrogen';
   const conversation = messages
     .filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
     .slice(-10)
@@ -341,7 +378,7 @@ async function generateAIReply(message, messages, persona) {
   return reply.trim();
 }
 
-const server = http.createServer((req, res) => {
+export const server = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
@@ -356,7 +393,7 @@ const server = http.createServer((req, res) => {
       status: 200,
       aiConfigured: Boolean(getAIAPIKey()),
       localKnowledge: true,
-      model: process.env.OPENAI_MODEL || 'gpt-4o-mini'
+      model: process.env.OPENAI_MODEL || 'gemini-4-hydrogen'
     });
   }
 
@@ -494,7 +531,7 @@ const server = http.createServer((req, res) => {
           role: activeUser.role,
           timestamp: new Date().toISOString(),
           reply,
-          model: process.env.OPENAI_MODEL || 'gpt-4o-mini'
+          model: process.env.OPENAI_MODEL || 'gemini-4-hydrogen'
         });
       } catch (err) {
         if (err instanceof SyntaxError) {
@@ -548,8 +585,10 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`====================================================`);
-  console.log(`Server RuangAPI berjalan di http://localhost:${PORT}`);
-  console.log(`====================================================`);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log('====================================================');
+    console.log(`Server RuangAPI berjalan di http://localhost:${PORT}`);
+    console.log('====================================================');
+  });
+}

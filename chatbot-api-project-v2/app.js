@@ -115,7 +115,7 @@ loginForm.addEventListener('submit', async (e) => {
   const password = passwordInput.value.trim();
 
   try {
-    const response = await fetch('http://localhost:3000/api/login', {
+    const response = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, password })
@@ -129,7 +129,13 @@ loginForm.addEventListener('submit', async (e) => {
 
     startSession(result.data);
   } catch (err) {
-    // Fallback simulator jika server.mjs belum dijalankan
+    // Simulator akun hanya digunakan saat dibuka langsung sebagai file lokal.
+    // Di hosting, jangan menyamarkan server yang gagal sebagai login berhasil.
+    if (window.location.protocol !== 'file:') {
+      showLoginError('Server tidak dapat dihubungi. Muat ulang halaman atau coba beberapa saat lagi.');
+      return;
+    }
+
     const user = Object.values(FALLBACK_USERS).find(
       u => u.username === identifier || u.email.toLowerCase() === identifier
     );
