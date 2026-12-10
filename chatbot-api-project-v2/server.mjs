@@ -1,11 +1,14 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
+const scrypt = promisify(scryptCallback);
 const AI_RATE_LIMIT = 20;
 const AI_RATE_WINDOW_MS = 60_000;
 const aiRequestTimes = [];
@@ -62,6 +65,15 @@ function loadEnvironmentFile() {
 
 loadEnvironmentFile();
 
+const ADMIN_USER = {
+  username: 'admin',
+  email: 'admin@ruangapi.id',
+  password: process.env.ADMIN_PASSWORD || (process.env.VERCEL ? '' : '123'),
+  name: 'Admin RuangAPI',
+  role: 'admin',
+  avatar: 'A'
+};
+
 function isPlaceholderAPIKey(value) {
   const normalized = String(value || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
   return !normalized || normalized.startsWith('your') || [
@@ -96,36 +108,99 @@ function getAIAPIKey() {
   return fileKey;
 }
 
-// Database pengguna & hak akses token (Role-Based Access Control)
-const USERS = {
-  admin: {
-    username: 'admin',
-    email: 'admin@sapateman.id',
-    password: '123',
-    name: 'Sebriana (Admin)',
-    role: 'admin',
-    token: 'tok_secret_admin_99x',
-    avatar: '👩‍💻'
-  },
-  mahasiswa: {
-    username: 'mahasiswa',
-    email: 'sebriana@polinela.ac.id',
-    password: '123',
-    name: 'Sebriana (Mahasiswa)',
-    role: 'mahasiswa',
-    token: 'tok_mhs_polinela_01',
-    avatar: '🎓'
-  },
-  tamu: {
-    username: 'tamu',
-    email: 'tamu@sapateman.id',
-    password: '123',
-    name: 'Pengunjung Tamu',
-    role: 'guest',
-    token: 'tok_guest_expired_00',
-    avatar: '👤'
+function getSupabaseConfig() {
+  const baseURL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const secretKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!baseURL || /your-project/i.test(baseURL) || !secretKey || /^sb_secret_x+$/i.test(secretKey)) return null;
+  return { baseURL, secretKey };
+}
+
+async function databaseRequest(pathAndQuery, options = {}) {
+  const config = getSupabaseConfig();
+  if (!config) throw new Error('SUPABASE_NOT_CONFIGURED');
+
+  let response;
+  try {
+    response = await fetch(`${config.baseURL}/rest/v1/${pathAndQuery}`, {
+      ...options,
+      headers: {
+        apikey: config.secretKey,
+        ...(config.secretKey.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${config.secretKey}` }),
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+      },
+      signal: AbortSignal.timeout(10000)
+    });
+  } catch {
+    throw new Error('SUPABASE_UNAVAILABLE');
   }
-};
+  if (!response.ok) {
+    const error = new Error('SUPABASE_REQUEST_FAILED');
+    error.status = response.status;
+    throw error;
+  }
+  if (response.status === 204) return [];
+  return response.json();
+}
+
+async function findRegisteredUser(username) {
+  const query = new URLSearchParams({
+    select: 'id,username,display_name,role,password_salt,password_hash',
+    username: `eq.${username}`,
+    limit: '1'
+  });
+  const users = await databaseRequest(`ruangapi_users?${query}`);
+  return users[0] || null;
+}
+
+async function hashPassword(password, salt) {
+  return (await scrypt(password, salt, 64)).toString('hex');
+}
+
+async function readRequestBody(req, maxBytes = 16000) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk.toString();
+    if (Buffer.byteLength(body, 'utf8') > maxBytes) {
+      const error = new Error('REQUEST_TOO_LARGE');
+      error.status = 413;
+      throw error;
+    }
+  }
+  return body;
+}
+
+function issueSession(user) {
+  const config = getSupabaseConfig();
+  if (!config) throw new Error('SUPABASE_NOT_CONFIGURED');
+  const payload = Buffer.from(JSON.stringify({
+    sub: user.username,
+    role: user.role,
+    name: user.name,
+    email: user.email || '',
+    avatar: user.avatar || (user.role === 'guest' ? 'T' : user.role === 'admin' ? 'A' : 'M'),
+    exp: Math.floor(Date.now() / 1000) + 86400
+  })).toString('base64url');
+  const signature = createHmac('sha256', config.secretKey).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function readSession(token) {
+  const config = getSupabaseConfig();
+  if (!config || typeof token !== 'string') return null;
+  const [payload, signature, extra] = token.split('.');
+  if (!payload || !signature || extra) return null;
+
+  const expected = createHmac('sha256', config.secretKey).update(payload).digest();
+  const actual = Buffer.from(signature, 'base64url');
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
+  try {
+    const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return session.sub && session.role && session.exp > Math.floor(Date.now() / 1000) ? session : null;
+  } catch {
+    return null;
+  }
+}
 
 function sendJSON(res, statusCode, payload) {
   res.writeHead(statusCode, {
@@ -378,7 +453,7 @@ async function generateAIReply(message, messages, persona) {
   return reply.trim();
 }
 
-export const server = http.createServer((req, res) => {
+export const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
@@ -393,48 +468,121 @@ export const server = http.createServer((req, res) => {
       status: 200,
       aiConfigured: Boolean(getAIAPIKey()),
       localKnowledge: true,
+      adminConfigured: Boolean(ADMIN_USER.password),
+      registrationConfigured: Boolean(getSupabaseConfig()),
       model: process.env.OPENAI_MODEL || 'gemini-4-hydrogen'
     });
   }
 
-  // 1. ENDPOINT LOGIN: POST /api/login
-  if (req.method === 'POST' && req.url === '/api/login') {
-    let body = '';
-    req.on('data', chunk => { body += chunk.toString(); });
-    req.on('end', () => {
-      try {
-        const { identifier, username, email, password } = JSON.parse(body || '{}');
-        const rawInput = (identifier || username || email || '').toLowerCase().trim();
+  // Register accounts in persistent Supabase storage; public registration cannot create admins.
+  if (req.method === 'POST' && req.url === '/api/register') {
+    try {
+      const parsed = JSON.parse((await readRequestBody(req)) || '{}');
+      const name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
+      const username = typeof parsed.username === 'string' ? parsed.username.trim().toLowerCase() : '';
+      const password = typeof parsed.password === 'string' ? parsed.password : '';
+      const requestedRole = typeof parsed.role === 'string' ? parsed.role.toLowerCase() : '';
+      const role = requestedRole === 'tamu' ? 'guest' : requestedRole;
 
-        const foundUser = Object.values(USERS).find(
-          u => u.username === rawInput || u.email.toLowerCase() === rawInput
-        );
-
-        if (!foundUser || foundUser.password !== password) {
-          return sendJSON(res, 401, {
-            status: 401,
-            error: 'Unauthorized',
-            message: 'Email/Username atau password salah!'
-          });
-        }
-
-        return sendJSON(res, 200, {
-          status: 200,
-          message: 'Login berhasil',
-          data: {
-            username: foundUser.username,
-            email: foundUser.email,
-            name: foundUser.name,
-            role: foundUser.role,
-            token: foundUser.token,
-            avatar: foundUser.avatar
-          }
-        });
-      } catch (err) {
-        return sendJSON(res, 400, { status: 400, error: 'Bad Request', message: 'Format JSON tidak valid' });
+      if (!/^[a-z0-9][a-z0-9._-]{2,23}$/.test(username)) {
+        return sendJSON(res, 400, { status: 400, error: 'VALIDATION_ERROR', message: 'Username harus 3–24 karakter, diawali huruf/angka, dan hanya memakai huruf kecil, angka, titik, garis bawah, atau tanda hubung.' });
       }
-    });
-    return;
+      if (name.length < 2 || name.length > 60) {
+        return sendJSON(res, 400, { status: 400, error: 'VALIDATION_ERROR', message: 'Nama harus berisi 2–60 karakter.' });
+      }
+      if (password.length < 8 || password.length > 128) {
+        return sendJSON(res, 400, { status: 400, error: 'VALIDATION_ERROR', message: 'Password pendaftaran harus berisi 8–128 karakter.' });
+      }
+      if (!['mahasiswa', 'guest'].includes(role)) {
+        return sendJSON(res, 400, { status: 400, error: 'INVALID_ROLE', message: 'Pilih role mahasiswa atau tamu. Role admin hanya tersedia untuk akun admin.' });
+      }
+      if (!getSupabaseConfig()) {
+        return sendJSON(res, 503, { status: 503, error: 'REGISTRATION_NOT_CONFIGURED', message: 'Pendaftaran belum aktif. Admin perlu menghubungkan database Supabase ke environment Vercel.' });
+      }
+
+      const salt = randomBytes(16).toString('hex');
+      const passwordHash = await hashPassword(password, salt);
+      const inserted = await databaseRequest('ruangapi_users', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ username, display_name: name, role, password_salt: salt, password_hash: passwordHash })
+      });
+      const user = { username: inserted[0].username, name: inserted[0].display_name, role: inserted[0].role };
+      const token = issueSession(user);
+      return sendJSON(res, 201, {
+        status: 201,
+        message: 'Pendaftaran berhasil.',
+        data: { ...user, email: '', avatar: role === 'guest' ? 'T' : 'M', token }
+      });
+    } catch (err) {
+      if (err instanceof SyntaxError) {
+        return sendJSON(res, 400, { status: 400, error: 'Bad Request', message: 'Format JSON tidak valid.' });
+      }
+      if (err.message === 'REQUEST_TOO_LARGE') {
+        return sendJSON(res, 413, { status: 413, error: 'Payload Too Large', message: 'Data pendaftaran terlalu besar.' });
+      }
+      if (err.status === 409) {
+        return sendJSON(res, 409, { status: 409, error: 'USERNAME_EXISTS', message: 'Username tersebut sudah digunakan.' });
+      }
+      if (err.message === 'SUPABASE_NOT_CONFIGURED') {
+        return sendJSON(res, 503, { status: 503, error: 'REGISTRATION_NOT_CONFIGURED', message: 'Pendaftaran belum aktif. Hubungkan database Supabase pada environment Vercel.' });
+      }
+      console.error('Pendaftaran akun gagal:', err.message);
+      return sendJSON(res, 503, { status: 503, error: 'REGISTRATION_UNAVAILABLE', message: 'Penyimpanan akun belum tersedia. Periksa konfigurasi Supabase.' });
+    }
+  }
+
+  // Login: admin demo is fixed; student and guest accounts are checked against Supabase.
+  if (req.method === 'POST' && req.url === '/api/login') {
+    try {
+      const parsed = JSON.parse((await readRequestBody(req)) || '{}');
+      const identifier = String(parsed.identifier || parsed.username || parsed.email || '').trim().toLowerCase();
+      const password = typeof parsed.password === 'string' ? parsed.password : '';
+      let user;
+
+      if ((identifier === ADMIN_USER.email || identifier === ADMIN_USER.username) && password === ADMIN_USER.password) {
+        user = ADMIN_USER;
+      } else {
+        if (!getSupabaseConfig()) {
+          return sendJSON(res, 503, { status: 503, error: 'AUTH_NOT_CONFIGURED', message: 'Login akun terdaftar belum aktif. Admin perlu menghubungkan database Supabase ke environment Vercel.' });
+        }
+        const stored = await findRegisteredUser(identifier);
+        if (stored) {
+          const attempt = Buffer.from(await hashPassword(password, stored.password_salt), 'hex');
+          const expected = Buffer.from(stored.password_hash, 'hex');
+          if (attempt.length === expected.length && timingSafeEqual(attempt, expected)) {
+            user = {
+              username: stored.username,
+              name: stored.display_name,
+              role: stored.role,
+              email: ''
+            };
+          }
+        }
+      }
+
+      if (!user) {
+        return sendJSON(res, 401, { status: 401, error: 'Unauthorized', message: 'Username atau password salah.' });
+      }
+      const token = issueSession(user);
+      return sendJSON(res, 200, {
+        status: 200,
+        message: 'Login berhasil.',
+        data: { username: user.username, email: user.email || '', name: user.name, role: user.role, token, avatar: user.avatar || (user.role === 'guest' ? 'T' : user.role === 'admin' ? 'A' : 'M') }
+      });
+    } catch (err) {
+      if (err instanceof SyntaxError) {
+        return sendJSON(res, 400, { status: 400, error: 'Bad Request', message: 'Format JSON tidak valid.' });
+      }
+      if (err.message === 'REQUEST_TOO_LARGE') {
+        return sendJSON(res, 413, { status: 413, error: 'Payload Too Large', message: 'Data login terlalu besar.' });
+      }
+      if (err.message === 'SUPABASE_NOT_CONFIGURED') {
+        return sendJSON(res, 503, { status: 503, error: 'AUTH_NOT_CONFIGURED', message: 'Konfigurasi sesi belum lengkap. Atur Supabase di environment Vercel.' });
+      }
+      console.error('Login akun gagal:', err.message);
+      return sendJSON(res, 503, { status: 503, error: 'AUTH_UNAVAILABLE', message: 'Layanan akun sementara tidak tersedia.' });
+    }
   }
 
   // 2. ENDPOINT CHAT: POST /api/chat
@@ -465,13 +613,13 @@ export const server = http.createServer((req, res) => {
       }
 
       const token = authHeader.replace('Bearer ', '').trim();
-      const activeUser = Object.values(USERS).find(u => u.token === token);
+      const activeUser = readSession(token);
 
-      if (!activeUser || activeUser.role === 'guest') {
+      if (!activeUser) {
         return sendJSON(res, 401, {
           status: 401,
           error: 'Unauthorized',
-          message: 'Token tidak valid atau sudah kedaluwarsa (401 Unauthorized).'
+          message: 'Sesi tidak valid atau sudah kedaluwarsa. Silakan login kembali.'
         });
       }
 
@@ -503,7 +651,7 @@ export const server = http.createServer((req, res) => {
           return sendJSON(res, 200, {
             status: 200,
             statusText: 'OK',
-            user: activeUser.email,
+            user: activeUser.email || activeUser.sub,
             role: activeUser.role,
             timestamp: new Date().toISOString(),
             reply: result.reply
@@ -515,7 +663,7 @@ export const server = http.createServer((req, res) => {
           return sendJSON(res, 200, {
             status: 200,
             statusText: 'OK',
-            user: activeUser.email,
+            user: activeUser.email || activeUser.sub,
             role: activeUser.role,
             timestamp: new Date().toISOString(),
             reply: localReply,
@@ -527,7 +675,7 @@ export const server = http.createServer((req, res) => {
         return sendJSON(res, 200, {
           status: 200,
           statusText: 'OK',
-          user: activeUser.email,
+          user: activeUser.email || activeUser.sub,
           role: activeUser.role,
           timestamp: new Date().toISOString(),
           reply,

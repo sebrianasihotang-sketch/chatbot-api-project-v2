@@ -1,34 +1,3 @@
-// Data akun cadangan (agar tetap bisa login meskipun file dibuka langsung tanpa node server.mjs)
-const FALLBACK_USERS = {
-  admin: {
-    username: 'admin',
-    email: 'admin@sapateman.id',
-    password: '123',
-    name: 'Sebriana (Admin)',
-    role: 'admin',
-    token: 'tok_secret_admin_99x',
-    avatar: '👩‍💻'
-  },
-  mahasiswa: {
-    username: 'mahasiswa',
-    email: 'sebriana@polinela.ac.id',
-    password: '123',
-    name: 'Sebriana (Mahasiswa)',
-    role: 'mahasiswa',
-    token: 'tok_mhs_polinela_01',
-    avatar: '🎓'
-  },
-  tamu: {
-    username: 'tamu',
-    email: 'tamu@sapateman.id',
-    password: '123',
-    name: 'Pengunjung Tamu',
-    role: 'guest',
-    token: 'tok_guest_expired_00',
-    avatar: '👤'
-  }
-};
-
 // State Kontak Asisten AI yang aktif
 let currentBot = {
   id: 'bot-koding',
@@ -44,9 +13,20 @@ const dashboardScreen = document.getElementById('dashboard-screen');
 const chatScreen = document.getElementById('chat-screen');
 const chatLauncher = document.getElementById('btn-open-chat');
 const loginForm = document.getElementById('login-form');
+const registerForm = document.getElementById('register-form');
 const loginAlert = document.getElementById('login-alert');
 const identifierInput = document.getElementById('identifier');
 const passwordInput = document.getElementById('password');
+const registerNameInput = document.getElementById('register-name');
+const registerUsernameInput = document.getElementById('register-username');
+const registerRoleInput = document.getElementById('register-role');
+const registerPasswordInput = document.getElementById('register-password');
+const registerPasswordConfirmInput = document.getElementById('register-password-confirm');
+const authTabLogin = document.getElementById('auth-tab-login');
+const authTabRegister = document.getElementById('auth-tab-register');
+const authEyebrow = document.getElementById('auth-eyebrow');
+const authTitle = document.getElementById('auth-title');
+const authDescription = document.getElementById('auth-description');
 const userAvatarIcon = document.getElementById('user-avatar-icon');
 const infoUser = document.getElementById('info-user');
 const infoRole = document.getElementById('info-role');
@@ -78,15 +58,6 @@ function getCurrentTime() {
   return now.toTimeString().slice(0, 5);
 }
 
-// Klik tombol isi cepat akun demo di halaman Login
-document.querySelectorAll('.badge-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    identifierInput.value = btn.dataset.user;
-    passwordInput.value = btn.dataset.pass;
-    loginAlert.classList.add('hidden');
-  });
-});
-
 // Buka/tutup laci konfigurasi Token API
 btnToggleApi.addEventListener('click', () => {
   apiConfigDrawer.classList.toggle('hidden');
@@ -112,7 +83,7 @@ loginForm.addEventListener('submit', async (e) => {
   loginAlert.classList.add('hidden');
 
   const identifier = identifierInput.value.trim().toLowerCase();
-  const password = passwordInput.value.trim();
+  const password = passwordInput.value;
 
   try {
     const response = await fetch('/api/login', {
@@ -129,21 +100,57 @@ loginForm.addEventListener('submit', async (e) => {
 
     startSession(result.data);
   } catch (err) {
-    // Simulator akun hanya digunakan saat dibuka langsung sebagai file lokal.
-    // Di hosting, jangan menyamarkan server yang gagal sebagai login berhasil.
-    if (window.location.protocol !== 'file:') {
-      showLoginError('Server tidak dapat dihubungi. Muat ulang halaman atau coba beberapa saat lagi.');
-      return;
-    }
+    showLoginError('Server tidak dapat dihubungi. Pastikan fungsi API sudah ter-deploy.');
+  }
+});
 
-    const user = Object.values(FALLBACK_USERS).find(
-      u => u.username === identifier || u.email.toLowerCase() === identifier
-    );
-    if (!user || user.password !== password) {
-      showLoginError('Email/Username atau password salah!');
+function setAuthMode(mode) {
+  const isRegister = mode === 'register';
+  loginForm.classList.toggle('hidden', isRegister);
+  registerForm.classList.toggle('hidden', !isRegister);
+  authTabLogin.classList.toggle('active', !isRegister);
+  authTabRegister.classList.toggle('active', isRegister);
+  authTabLogin.setAttribute('aria-selected', String(!isRegister));
+  authTabRegister.setAttribute('aria-selected', String(isRegister));
+  authEyebrow.textContent = isRegister ? 'MULAI BELAJAR API' : 'SELAMAT DATANG';
+  authTitle.textContent = isRegister ? 'Buat akun RuangAPI' : 'Masuk ke RuangAPI';
+  authDescription.textContent = isRegister
+    ? 'Daftar sebagai mahasiswa atau tamu untuk mulai belajar.'
+    : 'Masuk dengan username dan password akunmu.';
+  loginAlert.classList.add('hidden');
+}
+
+authTabLogin.addEventListener('click', () => setAuthMode('login'));
+authTabRegister.addEventListener('click', () => setAuthMode('register'));
+
+registerForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  loginAlert.classList.add('hidden');
+  if (registerPasswordInput.value !== registerPasswordConfirmInput.value) {
+    showLoginError('Password dan konfirmasi password tidak sama.');
+    registerPasswordConfirmInput.focus();
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: registerNameInput.value.trim(),
+        username: registerUsernameInput.value.trim(),
+        role: registerRoleInput.value,
+        password: registerPasswordInput.value
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      showLoginError(result.message || 'Pendaftaran gagal.');
       return;
     }
-    startSession(user);
+    startSession(result.data);
+  } catch {
+    showLoginError('Server pendaftaran tidak dapat dihubungi. Periksa deploy Vercel dan konfigurasi database.');
   }
 });
 
@@ -156,7 +163,7 @@ function startSession(userData) {
   sessionStorage.setItem('sapateman_session', JSON.stringify(userData));
   userAvatarIcon.textContent = userData.avatar || '🎓';
   infoUser.textContent = userData.name;
-  infoRole.textContent = userData.role;
+  infoRole.textContent = userData.role === 'guest' ? 'tamu' : userData.role;
   activeTokenInput.value = userData.token;
 
   loginScreen.classList.add('hidden');
@@ -181,12 +188,15 @@ function startSession(userData) {
 btnLogout.addEventListener('click', () => {
   sessionStorage.removeItem('sapateman_session');
   conversationHistory.clear();
+  setAuthMode('login');
   closeChat();
   chatLauncher.classList.add('hidden');
   dashboardScreen.classList.add('hidden');
   chatScreen.classList.add('hidden');
   loginScreen.classList.remove('hidden');
   passwordInput.value = '';
+  registerPasswordInput.value = '';
+  registerPasswordConfirmInput.value = '';
 });
 
 // Bersihkan Chat
@@ -367,7 +377,16 @@ function appendMessage(sender, text, rawMeta = null, isError = false) {
 window.addEventListener('DOMContentLoaded', () => {
   const saved = sessionStorage.getItem('sapateman_session');
   if (saved) {
-    startSession(JSON.parse(saved));
+    try {
+      const userData = JSON.parse(saved);
+      if (typeof userData.token === 'string' && userData.token.includes('.')) {
+        startSession(userData);
+      } else {
+        sessionStorage.removeItem('sapateman_session');
+      }
+    } catch {
+      sessionStorage.removeItem('sapateman_session');
+    }
   }
 });
 

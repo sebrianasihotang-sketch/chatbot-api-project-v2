@@ -44,33 +44,57 @@
       <div class="login-card">
         <div class="mobile-brand"><span class="brand-mark">r<span>.</span></span> ruang<span>api</span></div>
         <div class="login-heading">
-          <span class="eyebrow">SELAMAT DATANG KEMBALI</span>
-          <h2>Masuk ke RuangAPI</h2>
-          <p>Lanjutkan perjalanan belajarmu hari ini.</p>
+          <span id="auth-eyebrow" class="eyebrow">SELAMAT DATANG</span>
+          <h2 id="auth-title">Masuk ke RuangAPI</h2>
+          <p id="auth-description">Masuk dengan username dan password akunmu.</p>
         </div>
 
         <div id="login-alert" class="alert-box hidden" role="alert"></div>
 
+        <div class="auth-tabs" role="tablist" aria-label="Pilih masuk atau daftar">
+          <button type="button" id="auth-tab-login" class="auth-tab active" role="tab" aria-selected="true">Masuk</button>
+          <button type="button" id="auth-tab-register" class="auth-tab" role="tab" aria-selected="false">Daftar</button>
+        </div>
+
         <form id="login-form">
           <div class="form-group">
-            <label for="identifier">Email atau username</label>
-            <input type="text" id="identifier" placeholder="contoh: nama@email.com" required autocomplete="username" />
+            <label for="identifier">Username atau email admin</label>
+            <input type="text" id="identifier" placeholder="Username atau admin@ruangapi.id" required autocomplete="username" />
           </div>
           <div class="form-group">
-            <div class="label-row"><label for="password">Password</label><span>Demo: 123</span></div>
+            <label for="password">Password</label>
             <input type="password" id="password" placeholder="Masukkan password" required autocomplete="current-password" />
           </div>
           <button type="submit" class="btn-login"><span>Masuk ke ruang belajar</span><span aria-hidden="true">→</span></button>
         </form>
 
-        <div class="login-divider"><span>ATAU COBA AKUN DEMO</span></div>
-        <div id="demo-accounts-box" class="quick-accounts">
-          <button type="button" class="badge-btn" data-user="admin@sapateman.id" data-pass="123"><span class="demo-icon admin-icon">A</span><span><b>Admin</b><small>Akses penuh</small></span><span class="demo-arrow">↗</span></button>
-          <button type="button" class="badge-btn" data-user="sebriana@polinela.ac.id" data-pass="123"><span class="demo-icon student-icon">M</span><span><b>Mahasiswa</b><small>Belajar & praktik</small></span><span class="demo-arrow">↗</span></button>
-          <button type="button" class="badge-btn" data-user="tamu@sapateman.id" data-pass="123"><span class="demo-icon guest-icon">T</span><span><b>Tamu</b><small>Uji respons 401</small></span><span class="demo-arrow">↗</span></button>
-        </div>
-        <p class="login-footnote"><span>♧</span> Aman untuk dicoba · Akun demo tidak memerlukan pendaftaran</p>
-      </div>
+        <form id="register-form" class="hidden">
+          <div class="form-group">
+            <label for="register-name">Nama</label>
+            <input type="text" id="register-name" placeholder="Nama lengkap" required minlength="2" maxlength="60" autocomplete="name" />
+          </div>
+          <div class="form-group">
+            <label for="register-username">Username</label>
+            <input type="text" id="register-username" placeholder="Contoh: ayu123" required minlength="3" maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,23}" autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label for="register-role">Daftar sebagai</label>
+            <select id="register-role" required>
+              <option value="mahasiswa">Mahasiswa</option>
+              <option value="guest">Tamu</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="register-password">Password (minimal 8 karakter)</label>
+            <input type="password" id="register-password" placeholder="Buat password" required minlength="8" maxlength="128" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label for="register-password-confirm">Ulangi password</label>
+            <input type="password" id="register-password-confirm" placeholder="Masukkan ulang password" required minlength="8" maxlength="128" autocomplete="new-password" />
+          </div>
+          <button type="submit" class="btn-login"><span>Buat akun</span><span aria-hidden="true">→</span></button>
+        </form>
+        <p class="login-footnote"><span>§</span> Role admin hanya tersedia untuk akun admin.</p>      </div>
       <footer class="login-footer">© 2025 RuangAPI <span>·</span> Belajar API dengan cara yang menyenangkan</footer>
     </div>
   </section>
