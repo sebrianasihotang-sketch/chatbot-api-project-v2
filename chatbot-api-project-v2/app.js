@@ -881,82 +881,218 @@ function initModuleQuizzes() {
 
 initModuleQuizzes();
 
-function initInteractiveStars() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const starElements = Array.from(document.querySelectorAll('.firefly-background .firefly'));
-  if (!starElements.length) return;
+function initInteractiveNightSky() {
+  const canvas = document.getElementById('starfield-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
 
-  const stars = starElements.map((el, index) => ({
-    el,
-    depth: 0.45 + ((index * 7) % 10) * 0.083,
-    ease: 0.05 + ((index * 3) % 7) * 0.011,
-    x: 0,
-    y: 0,
-    tx: 0,
-    ty: 0
-  }));
+  const moonEl = document.getElementById('sky-moon');
+  const cloudsEl = document.getElementById('sky-clouds');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const STAR_COLORS = ['#f4f8ff', '#cfe8ff', '#b6d4ff', '#e8e3ff', '#fff4d4'];
 
-  let rafId = null;
+  const stars = Array.from({ length: 190 }, (_, index) => {
+    const seedA = Math.sin((index + 1) * 12.9898) * 43758.5453;
+    const seedB = Math.sin((index + 1) * 78.233) * 24634.6345;
+    const seedC = Math.sin((index + 1) * 45.164) * 19341.1234;
+    const frac = value => value - Math.floor(value);
 
-  function scheduleRender() {
-    if (rafId !== null) return;
-    rafId = window.requestAnimationFrame(animateStars);
+    const isMajor = index % 13 === 0;
+    return {
+      bx: frac(seedA),
+      by: frac(seedB) * 0.92,
+      r: isMajor ? 1.75 + frac(seedC) * 0.65 : 0.65 + frac(seedC) * 0.9,
+      isMajor,
+      color: STAR_COLORS[index % STAR_COLORS.length],
+      depth: 0.35 + ((index * 11) % 19) / 18 * 0.9,
+      twinklePhase: frac(seedC) * Math.PI * 2,
+      twinkleSpeed: 0.012 + (index % 7) * 0.0035,
+      baseAlpha: isMajor ? 0.85 : 0.45 + frac(seedA) * 0.4,
+      ox: 0,
+      oy: 0,
+      vx: 0,
+      vy: 0
+    };
+  });
+
+  const clickSparks = [];
+  let width = window.innerWidth || 1;
+  let height = window.innerHeight || 1;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  let targetNormX = 0;
+  let targetNormY = 0;
+  let smoothNormX = 0;
+  let smoothNormY = 0;
+  let pointerX = width * 0.5;
+  let pointerY = height * 0.5;
+  let pointerActive = false;
+
+  function resizeCanvas() {
+    width = window.innerWidth || 1;
+    height = window.innerHeight || 1;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function animateStars() {
-    let stillMoving = false;
-    for (const star of stars) {
-      const dx = star.tx - star.x;
-      const dy = star.ty - star.y;
-      if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) {
-        star.x = star.tx;
-        star.y = star.ty;
-      } else {
-        star.x += dx * star.ease;
-        star.y += dy * star.ease;
-        stillMoving = true;
-      }
-      star.el.style.translate = `${star.x.toFixed(1)}px ${star.y.toFixed(1)}px`;
+  function drawStarShape(x, y, radius, color, alpha, isMajor) {
+    ctx.globalAlpha = Math.max(0.08, Math.min(1, alpha));
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isMajor) {
+      const arm = radius * 3.8;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 0.75;
+      ctx.globalAlpha = Math.max(0.05, alpha * 0.45);
+      ctx.beginPath();
+      ctx.moveTo(x - arm, y);
+      ctx.lineTo(x + arm, y);
+      ctx.moveTo(x, y - arm);
+      ctx.lineTo(x, y + arm);
+      ctx.stroke();
+
+      ctx.globalAlpha = Math.max(0.04, alpha * 0.18);
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 3.2, 0, Math.PI * 2);
+      ctx.fill();
     }
-    rafId = stillMoving ? window.requestAnimationFrame(animateStars) : null;
+  }
+
+  function renderFrame(timeStep) {
+    ctx.clearRect(0, 0, width, height);
+
+    if (!reducedMotion) {
+      smoothNormX += (targetNormX - smoothNormX) * 0.065;
+      smoothNormY += (targetNormY - smoothNormY) * 0.065;
+
+      if (moonEl) {
+        moonEl.style.translate = `${(smoothNormX * 14).toFixed(1)}px ${(smoothNormY * 10).toFixed(1)}px`;
+      }
+      if (cloudsEl) {
+        cloudsEl.style.translate = `${(smoothNormX * 26).toFixed(1)}px ${(smoothNormY * 14).toFixed(1)}px`;
+      }
+    }
+
+    const pullRadius = 210;
+
+    for (const star of stars) {
+      if (!reducedMotion) {
+        star.twinklePhase += star.twinkleSpeed;
+        // Spring + damping for click ripple motion
+        star.vx = (star.vx - star.ox * 0.032) * 0.91;
+        star.vy = (star.vy - star.oy * 0.032) * 0.91;
+        star.ox += star.vx;
+        star.oy += star.vy;
+      }
+
+      const parallaxX = smoothNormX * 110 * star.depth;
+      const parallaxY = smoothNormY * 85 * star.depth;
+      let sx = star.bx * width + parallaxX + star.ox;
+      let sy = star.by * height + parallaxY + star.oy;
+
+      if (pointerActive && !reducedMotion) {
+        const dx = pointerX - sx;
+        const dy = pointerY - sy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0 && dist < pullRadius) {
+          const pull = (1 - dist / pullRadius) * 0.16 * star.depth;
+          sx += dx * pull;
+          sy += dy * pull;
+        }
+      }
+
+      const twinkle = reducedMotion ? 1 : 0.72 + Math.sin(star.twinklePhase + timeStep * 0.0005) * 0.28;
+      drawStarShape(sx, sy, star.r, star.color, star.baseAlpha * twinkle, star.isMajor);
+    }
+
+    for (let i = clickSparks.length - 1; i >= 0; i -= 1) {
+      const spark = clickSparks[i];
+      spark.x += spark.vx;
+      spark.y += spark.vy;
+      spark.vx *= 0.94;
+      spark.vy *= 0.94;
+      spark.life -= 0.018;
+      if (spark.life <= 0) {
+        clickSparks.splice(i, 1);
+        continue;
+      }
+      drawStarShape(spark.x, spark.y, spark.r * spark.life, spark.color, spark.life * 0.85, false);
+    }
+
+    ctx.globalAlpha = 1;
+  }
+
+  resizeCanvas();
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    if (reducedMotion) renderFrame(0);
+  });
+
+  if (reducedMotion) {
+    renderFrame(0);
+    return;
   }
 
   window.addEventListener('pointermove', (event) => {
-    const width = window.innerWidth || 1;
-    const height = window.innerHeight || 1;
-    const normX = event.clientX / width - 0.5;
-    const normY = event.clientY / height - 0.5;
-    const radius = 260;
+    pointerActive = true;
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+    targetNormX = event.clientX / width - 0.5;
+    targetNormY = event.clientY / height - 0.5;
+  }, { passive: true });
+
+  window.addEventListener('pointerdown', (event) => {
+    const clickX = event.clientX;
+    const clickY = event.clientY;
+    const rippleRadius = 260;
 
     for (const star of stars) {
-      let targetX = normX * 150 * star.depth;
-      let targetY = normY * 115 * star.depth;
-
-      const baseX = star.el.offsetLeft + star.el.offsetWidth / 2;
-      const baseY = star.el.offsetTop + star.el.offsetHeight / 2;
-      const dx = event.clientX - (baseX + targetX);
-      const dy = event.clientY - (baseY + targetY);
+      const sx = star.bx * width + smoothNormX * 110 * star.depth + star.ox;
+      const sy = star.by * height + smoothNormY * 85 * star.depth + star.oy;
+      const dx = sx - clickX;
+      const dy = sy - clickY;
       const dist = Math.hypot(dx, dy);
 
-      if (dist > 0 && dist < radius) {
-        const pull = (1 - dist / radius) * 0.35;
-        targetX += dx * pull;
-        targetY += dy * pull;
+      if (dist > 0 && dist < rippleRadius) {
+        const force = (1 - dist / rippleRadius) * (2.6 + star.depth * 1.4);
+        const angle = Math.atan2(dy, dx);
+        star.vx += Math.cos(angle) * force - Math.sin(angle) * force * 0.35;
+        star.vy += Math.sin(angle) * force + Math.cos(angle) * force * 0.35;
       }
-
-      star.tx = targetX;
-      star.ty = targetY;
     }
-    scheduleRender();
+
+    for (let i = 0; i < 12; i += 1) {
+      const angle = (Math.PI * 2 * i) / 12 + (i % 2) * 0.2;
+      const speed = 1.1 + (i % 4) * 0.45;
+      clickSparks.push({
+        x: clickX,
+        y: clickY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 1.5 + (i % 3) * 0.5,
+        color: STAR_COLORS[i % STAR_COLORS.length],
+        life: 1
+      });
+    }
   }, { passive: true });
 
   document.addEventListener('mouseleave', () => {
-    for (const star of stars) {
-      star.tx = 0;
-      star.ty = 0;
-    }
-    scheduleRender();
+    pointerActive = false;
+    targetNormX = 0;
+    targetNormY = 0;
   });
+
+  function loop(now) {
+    renderFrame(now);
+    window.requestAnimationFrame(loop);
+  }
+  window.requestAnimationFrame(loop);
 }
 
-initInteractiveStars();
+initInteractiveNightSky();
