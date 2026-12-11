@@ -7,6 +7,17 @@
     "node": ">=20"
   },
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "supabase": "supabase",
+    "db:login": "supabase login",
+    "db:link": "supabase link",
+    "db:push": "supabase db push",
+    "db:status": "supabase status",
+    "db:check": "node scripts/supabase-check.mjs",
+    "db:connect": "node scripts/supabase-connect.mjs",
+    "test:api": "node test/api.test.mjs"
+  },
+  "devDependencies": {
+    "supabase": "^3.6.0"
   }
 }

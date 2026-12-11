@@ -12,6 +12,16 @@ const scrypt = promisify(scryptCallback);
 const AI_RATE_LIMIT = 20;
 const AI_RATE_WINDOW_MS = 60_000;
 const aiRequestTimes = [];
+const VALID_MODULE_IDS = ['P09', 'P10', 'P11', 'P12', 'P13', 'P14'];
+const DEFAULT_AI_MODEL = 'gemini-2.5-flash';
+const LOCAL_DEV_SESSION_SECRET = 'ruangapi-local-dev-session-secret';
+
+const PUBLIC_FILES = {
+  '': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  'index.html': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  'app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8' },
+  'style.css': { file: 'style.css', type: 'text/css; charset=utf-8' }
+};
 
 const COURSE_MODULES = {
   P09: {
@@ -74,6 +84,14 @@ const ADMIN_USER = {
   avatar: 'A'
 };
 
+class RequestError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 function isPlaceholderAPIKey(value) {
   const normalized = String(value || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
   return !normalized || normalized.startsWith('your') || [
@@ -85,6 +103,18 @@ function isPlaceholderAPIKey(value) {
     'placeholder',
     'changeme'
   ].includes(normalized);
+}
+
+function isPlaceholderSecret(value) {
+  const raw = String(value || '').trim();
+  const normalized = raw.toLowerCase();
+  return (
+    !raw
+    || /^sb_secret_x+$/i.test(raw)
+    || normalized.includes('ganti_dengan_secret')
+    || normalized.includes('placeholder')
+    || normalized.includes('changeme')
+  );
 }
 
 function getAIAPIKey() {
@@ -111,8 +141,19 @@ function getAIAPIKey() {
 function getSupabaseConfig() {
   const baseURL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const secretKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (!baseURL || /your-project/i.test(baseURL) || !secretKey || /^sb_secret_x+$/i.test(secretKey)) return null;
+  if (!baseURL || /your-project/i.test(baseURL) || isPlaceholderSecret(secretKey)) return null;
   return { baseURL, secretKey };
+}
+
+function getSessionSecret() {
+  const explicitSecret = (process.env.SESSION_SECRET || '').trim();
+  if (!isPlaceholderSecret(explicitSecret)) return explicitSecret;
+
+  const supabaseConfig = getSupabaseConfig();
+  if (supabaseConfig) return supabaseConfig.secretKey;
+
+  if (!process.env.VERCEL) return LOCAL_DEV_SESSION_SECRET;
+  return '';
 }
 
 async function databaseRequest(pathAndQuery, options = {}) {
@@ -135,12 +176,27 @@ async function databaseRequest(pathAndQuery, options = {}) {
     throw new Error('SUPABASE_UNAVAILABLE');
   }
   if (!response.ok) {
+    let dbCode = '';
+    let dbMessage = '';
+    try {
+      const text = await response.text();
+      if (text) {
+        const parsed = JSON.parse(text);
+        dbCode = typeof parsed.code === 'string' ? parsed.code : '';
+        dbMessage = typeof parsed.message === 'string' ? parsed.message : '';
+      }
+    } catch {
+      // Abaikan body non-JSON dari upstream
+    }
+    console.error(`Supabase request failed (${response.status}):`, dbCode, dbMessage);
     const error = new Error('SUPABASE_REQUEST_FAILED');
     error.status = response.status;
+    error.dbCode = dbCode;
     throw error;
   }
   if (response.status === 204) return [];
-  return response.json();
+  const text = await response.text();
+  return text ? JSON.parse(text) : [];
 }
 
 async function findRegisteredUser(username) {
@@ -162,17 +218,28 @@ async function readRequestBody(req, maxBytes = 16000) {
   for await (const chunk of req) {
     body += chunk.toString();
     if (Buffer.byteLength(body, 'utf8') > maxBytes) {
-      const error = new Error('REQUEST_TOO_LARGE');
-      error.status = 413;
-      throw error;
+      throw new RequestError(413, 'Payload Too Large', 'Ukuran data permintaan terlalu besar.');
     }
   }
   return body;
 }
 
+function parseJsonObject(rawBody) {
+  let parsed;
+  try {
+    parsed = JSON.parse(rawBody || '{}');
+  } catch {
+    throw new RequestError(400, 'Bad Request', 'Format JSON tidak valid.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new RequestError(400, 'VALIDATION_ERROR', 'Body JSON harus berupa objek.');
+  }
+  return parsed;
+}
+
 function issueSession(user) {
-  const config = getSupabaseConfig();
-  if (!config) throw new Error('SUPABASE_NOT_CONFIGURED');
+  const secret = getSessionSecret();
+  if (!secret) throw new Error('SESSION_NOT_CONFIGURED');
   const payload = Buffer.from(JSON.stringify({
     sub: user.username,
     role: user.role,
@@ -181,17 +248,17 @@ function issueSession(user) {
     avatar: user.avatar || (user.role === 'guest' ? 'T' : user.role === 'admin' ? 'A' : 'M'),
     exp: Math.floor(Date.now() / 1000) + 86400
   })).toString('base64url');
-  const signature = createHmac('sha256', config.secretKey).update(payload).digest('base64url');
+  const signature = createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${signature}`;
 }
 
 function readSession(token) {
-  const config = getSupabaseConfig();
-  if (!config || typeof token !== 'string') return null;
+  const secret = getSessionSecret();
+  if (!secret || typeof token !== 'string') return null;
   const [payload, signature, extra] = token.split('.');
   if (!payload || !signature || extra) return null;
 
-  const expected = createHmac('sha256', config.secretKey).update(payload).digest();
+  const expected = createHmac('sha256', secret).update(payload).digest();
   const actual = Buffer.from(signature, 'base64url');
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
   try {
@@ -202,26 +269,63 @@ function readSession(token) {
   }
 }
 
+function requireAuth(req, res) {
+  const authHeader = req.headers['authorization'] || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    sendJSON(res, 401, {
+      status: 401,
+      error: 'Unauthorized',
+      message: 'Header Authorization: Bearer <token> tidak ditemukan.'
+    });
+    return null;
+  }
+
+  const token = authHeader.slice('Bearer '.length).trim();
+  const activeUser = readSession(token);
+  if (!activeUser) {
+    sendJSON(res, 401, {
+      status: 401,
+      error: 'Unauthorized',
+      message: 'Sesi tidak valid atau sudah kedaluwarsa. Silakan login kembali.'
+    });
+    return null;
+  }
+  return activeUser;
+}
+
 function sendJSON(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization'
   });
   res.end(JSON.stringify(payload, null, 2));
 }
 
-function generateAdminCommandReply(user) {
+async function generateAdminCommandReply(user) {
   if (user.role !== 'admin') {
+    const identity = user.email || user.sub;
     return {
       allowed: false,
-      reply: `Akses ditolak (403 Forbidden). Akun "${user.email}" memiliki role "${user.role}", sedangkan perintah "/server-stats" membutuhkan hak akses "admin".`
+      reply: `Akses ditolak (403 Forbidden). Akun "${identity}" memiliki role "${user.role}", sedangkan perintah "/server-stats" membutuhkan hak akses "admin".`
     };
   }
+
+  const supabaseConfig = getSupabaseConfig();
+  let supabaseLine = '• Supabase: Belum dikonfigurasi (mode lokal)';
+  if (supabaseConfig) {
+    try {
+      const users = await databaseRequest('ruangapi_users?select=id');
+      supabaseLine = `• Supabase: Terhubung (${Array.isArray(users) ? users.length : 0} akun terdaftar)`;
+    } catch {
+      supabaseLine = '• Supabase: Terkonfigurasi (tabel/koneksi belum siap)';
+    }
+  }
+
   return {
     allowed: true,
-    reply: `**[STATUS SERVER RUANGAPI]**\n• Status Node: Online (Port ${PORT})\n• Uptime: ${Math.floor(process.uptime())} detik\n• Role Terverifikasi: ADMIN\n• Semua endpoint API berjalan normal.`
+    reply: `**[STATUS SERVER RUANGAPI]**\n• Status Node: Online (Port ${PORT})\n• Uptime: ${Math.floor(process.uptime())} detik\n• Role Terverifikasi: ADMIN\n• AI Provider: ${getAIAPIKey() ? 'Aktif' : 'Opsional (materi lokal aktif)'}\n${supabaseLine}\n• Semua endpoint API berjalan normal.`
   };
 }
 
@@ -394,7 +498,7 @@ async function generateAIReply(message, messages, persona) {
   }
 
   const baseURL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/').replace(/\/+$/, '');
-  const model = process.env.OPENAI_MODEL || 'gemini-4-hydrogen';
+  const model = process.env.OPENAI_MODEL || DEFAULT_AI_MODEL;
   const conversation = messages
     .filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
     .slice(-10)
@@ -453,31 +557,307 @@ async function generateAIReply(message, messages, persona) {
   return reply.trim();
 }
 
+async function persistChatTurn(username, botId, userMessage, assistantReply) {
+  if (!getSupabaseConfig()) return;
+  try {
+    await databaseRequest('ruangapi_chat_messages', {
+      method: 'POST',
+      body: JSON.stringify([
+        { username, bot_id: botId, role: 'user', content: userMessage },
+        { username, bot_id: botId, role: 'assistant', content: assistantReply }
+      ])
+    });
+  } catch (err) {
+    console.error('Gagal menyimpan riwayat chat ke Supabase:', err.message);
+  }
+}
+
+function parseBotId(value) {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return null;
+  if (!/^[a-z0-9_-]{1,40}$/i.test(trimmed)) {
+    throw new RequestError(400, 'VALIDATION_ERROR', 'Parameter botId tidak valid.');
+  }
+  return trimmed;
+}
+
+function parsePaginationInt(raw, name, { defaultValue, min, max }) {
+  if (raw === null || raw === '') return defaultValue;
+  if (!/^-?\d+$/.test(raw)) {
+    throw new RequestError(400, 'VALIDATION_ERROR', `Parameter ${name} harus berupa bilangan bulat.`);
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || (max !== undefined && value > max)) {
+    const rangeText = max !== undefined ? `${min}–${max}` : `minimal ${min}`;
+    throw new RequestError(400, 'VALIDATION_ERROR', `Parameter ${name} harus bernilai ${rangeText}.`);
+  }
+  return value;
+}
+
+function buildOpenAPISpec() {
+  const errorSchema = {
+    type: 'object',
+    required: ['status', 'error', 'message'],
+    properties: {
+      status: { type: 'integer' },
+      error: { type: 'string' },
+      message: { type: 'string' }
+    }
+  };
+
+  return {
+    openapi: '3.0.3',
+    info: {
+      title: 'RuangAPI Learning & Chatbot API',
+      version: '1.1.0',
+      description: 'Kontrak API praktikum RuangAPI untuk autentikasi, chatbot materi P09–P14, riwayat chat, progres belajar, dan health check Supabase.'
+    },
+    servers: [{ url: '/' }],
+    components: {
+      securitySchemes: {
+        BearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'HMAC-SHA256 Token'
+        }
+      },
+      schemas: {
+        ErrorResponse: errorSchema
+      }
+    },
+    paths: {
+      '/api/health': {
+        get: {
+          summary: 'Memeriksa status server, AI, sesi, dan Supabase',
+          parameters: [
+            {
+              name: 'checkDb',
+              in: 'query',
+              required: false,
+              schema: { type: 'string', enum: ['1'] }
+            }
+          ],
+          responses: {
+            200: { description: 'Status layanan RuangAPI' }
+          }
+        }
+      },
+      '/api/register': {
+        post: {
+          summary: 'Mendaftarkan akun mahasiswa atau tamu ke Supabase',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['name', 'username', 'role', 'password'],
+                  properties: {
+                    name: { type: 'string', minLength: 2, maxLength: 60 },
+                    username: { type: 'string', minLength: 3, maxLength: 24 },
+                    role: { type: 'string', enum: ['mahasiswa', 'guest', 'tamu'] },
+                    password: { type: 'string', minLength: 8, maxLength: 128 }
+                  }
+                }
+              }
+            }
+          },
+          responses: {
+            201: { description: 'Pendaftaran berhasil beserta Bearer token' },
+            400: { description: 'Validasi gagal' },
+            409: { description: 'Username sudah terdaftar' },
+            413: { description: 'Payload terlalu besar' },
+            503: { description: 'Supabase belum dikonfigurasi' }
+          }
+        }
+      },
+      '/api/login': {
+        post: {
+          summary: 'Login akun admin, mahasiswa, atau tamu',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['identifier', 'password'],
+                  properties: {
+                    identifier: { type: 'string' },
+                    password: { type: 'string' }
+                  }
+                }
+              }
+            }
+          },
+          responses: {
+            200: { description: 'Login berhasil beserta Bearer token' },
+            400: { description: 'Format JSON tidak valid' },
+            401: { description: 'Kredensial salah' },
+            413: { description: 'Payload terlalu besar' },
+            503: { description: 'Supabase belum dikonfigurasi untuk akun non-admin' }
+          }
+        }
+      },
+      '/api/chat': {
+        post: {
+          summary: 'Mengirim pesan ke asisten belajar RuangAPI',
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['message'],
+                  properties: {
+                    message: { type: 'string', minLength: 1, maxLength: 4000 },
+                    persona: { type: 'string' },
+                    botId: { type: 'string' },
+                    messages: { type: 'array', items: { type: 'object' } }
+                  }
+                }
+              }
+            }
+          },
+          responses: {
+            200: { description: 'Balasan asisten berhasil dibuat' },
+            400: { description: 'Pesan kosong atau JSON tidak valid' },
+            401: { description: 'Bearer token hilang atau tidak sah' },
+            403: { description: 'Role tidak memiliki izin (misal /server-stats)' },
+            413: { description: 'Pesan melebihi 4000 karakter' },
+            429: { description: 'Rate limit AI tercapai' },
+            503: { description: 'AI eksternal belum dikonfigurasi' }
+          }
+        }
+      },
+      '/api/chats': {
+        get: {
+          summary: 'Mengambil riwayat percakapan pengguna yang login',
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            { name: 'botId', in: 'query', schema: { type: 'string' } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 } },
+            { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0, default: 0 } }
+          ],
+          responses: {
+            200: { description: 'Daftar riwayat percakapan' },
+            400: { description: 'Parameter paginasi atau botId tidak valid' },
+            401: { description: 'Unauthorized' },
+            503: { description: 'Penyimpanan chat belum siap' }
+          }
+        },
+        delete: {
+          summary: 'Menghapus riwayat percakapan pengguna yang login',
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            { name: 'botId', in: 'query', schema: { type: 'string' } }
+          ],
+          responses: {
+            200: { description: 'Riwayat berhasil dibersihkan' },
+            400: { description: 'Parameter botId tidak valid' },
+            401: { description: 'Unauthorized' },
+            503: { description: 'Penyimpanan chat belum siap' }
+          }
+        }
+      },
+      '/api/progress': {
+        get: {
+          summary: 'Mengambil daftar progres modul P09–P14 milik pengguna',
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: { description: 'Daftar status modul' },
+            401: { description: 'Unauthorized' },
+            503: { description: 'Penyimpanan progres belum siap' }
+          }
+        },
+        put: {
+          summary: 'Memperbarui status penyelesaian modul P09–P14',
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['moduleId', 'completed'],
+                  properties: {
+                    moduleId: { type: 'string', enum: VALID_MODULE_IDS },
+                    completed: { type: 'boolean' }
+                  }
+                }
+              }
+            }
+          },
+          responses: {
+            200: { description: 'Progres modul tersimpan' },
+            400: { description: 'moduleId atau completed tidak valid' },
+            401: { description: 'Unauthorized' },
+            503: { description: 'Penyimpanan progres belum siap' }
+          }
+        }
+      },
+      '/api/openapi.json': {
+        get: {
+          summary: 'Mengambil dokumen spesifikasi OpenAPI 3.0.3 RuangAPI',
+          responses: {
+            200: { description: 'Dokumen OpenAPI JSON' }
+          }
+        }
+      }
+    }
+  };
+}
+
 export const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization'
     });
     return res.end();
   }
 
-  if (req.method === 'GET' && req.url === '/api/health') {
-    return sendJSON(res, 200, {
+  let requestUrl;
+  try {
+    requestUrl = new URL(req.url || '/', 'http://localhost');
+  } catch {
+    return sendJSON(res, 400, { status: 400, error: 'Bad Request', message: 'URL permintaan tidak valid.' });
+  }
+  const pathname = requestUrl.pathname;
+
+  if (req.method === 'GET' && pathname === '/api/health') {
+    const supabaseConfigured = Boolean(getSupabaseConfig());
+    const payload = {
       status: 200,
       aiConfigured: Boolean(getAIAPIKey()),
       localKnowledge: true,
       adminConfigured: Boolean(ADMIN_USER.password),
-      registrationConfigured: Boolean(getSupabaseConfig()),
-      model: process.env.OPENAI_MODEL || 'gemini-4-hydrogen'
-    });
+      sessionConfigured: Boolean(getSessionSecret()),
+      supabaseConfigured,
+      registrationConfigured: supabaseConfigured,
+      model: process.env.OPENAI_MODEL || DEFAULT_AI_MODEL
+    };
+
+    if (requestUrl.searchParams.get('checkDb') === '1' && supabaseConfigured) {
+      try {
+        await databaseRequest('ruangapi_users?select=id&limit=1');
+        payload.databaseReachable = true;
+      } catch {
+        payload.databaseReachable = false;
+      }
+    }
+    return sendJSON(res, 200, payload);
+  }
+
+  if (req.method === 'GET' && (pathname === '/api/openapi' || pathname === '/api/openapi.json')) {
+    return sendJSON(res, 200, buildOpenAPISpec());
   }
 
   // Register accounts in persistent Supabase storage; public registration cannot create admins.
-  if (req.method === 'POST' && req.url === '/api/register') {
+  if (req.method === 'POST' && pathname === '/api/register') {
     try {
-      const parsed = JSON.parse((await readRequestBody(req)) || '{}');
+      const parsed = parseJsonObject(await readRequestBody(req));
       const name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
       const username = typeof parsed.username === 'string' ? parsed.username.trim().toLowerCase() : '';
       const password = typeof parsed.password === 'string' ? parsed.password : '';
@@ -497,7 +877,7 @@ export const server = http.createServer(async (req, res) => {
         return sendJSON(res, 400, { status: 400, error: 'INVALID_ROLE', message: 'Pilih role mahasiswa atau tamu. Role admin hanya tersedia untuk akun admin.' });
       }
       if (!getSupabaseConfig()) {
-        return sendJSON(res, 503, { status: 503, error: 'REGISTRATION_NOT_CONFIGURED', message: 'Pendaftaran belum aktif. Admin perlu menghubungkan database Supabase ke environment Vercel.' });
+        return sendJSON(res, 503, { status: 503, error: 'REGISTRATION_NOT_CONFIGURED', message: 'Pendaftaran belum aktif. Admin perlu menghubungkan database Supabase ke environment server.' });
       }
 
       const salt = randomBytes(16).toString('hex');
@@ -515,17 +895,14 @@ export const server = http.createServer(async (req, res) => {
         data: { ...user, email: '', avatar: role === 'guest' ? 'T' : 'M', token }
       });
     } catch (err) {
-      if (err instanceof SyntaxError) {
-        return sendJSON(res, 400, { status: 400, error: 'Bad Request', message: 'Format JSON tidak valid.' });
-      }
-      if (err.message === 'REQUEST_TOO_LARGE') {
-        return sendJSON(res, 413, { status: 413, error: 'Payload Too Large', message: 'Data pendaftaran terlalu besar.' });
+      if (err instanceof RequestError) {
+        return sendJSON(res, err.status, { status: err.status, error: err.code, message: err.message });
       }
       if (err.status === 409) {
         return sendJSON(res, 409, { status: 409, error: 'USERNAME_EXISTS', message: 'Username tersebut sudah digunakan.' });
       }
       if (err.message === 'SUPABASE_NOT_CONFIGURED') {
-        return sendJSON(res, 503, { status: 503, error: 'REGISTRATION_NOT_CONFIGURED', message: 'Pendaftaran belum aktif. Hubungkan database Supabase pada environment Vercel.' });
+        return sendJSON(res, 503, { status: 503, error: 'REGISTRATION_NOT_CONFIGURED', message: 'Pendaftaran belum aktif. Hubungkan database Supabase pada environment server.' });
       }
       console.error('Pendaftaran akun gagal:', err.message);
       return sendJSON(res, 503, { status: 503, error: 'REGISTRATION_UNAVAILABLE', message: 'Penyimpanan akun belum tersedia. Periksa konfigurasi Supabase.' });
@@ -533,18 +910,18 @@ export const server = http.createServer(async (req, res) => {
   }
 
   // Login: admin demo is fixed; student and guest accounts are checked against Supabase.
-  if (req.method === 'POST' && req.url === '/api/login') {
+  if (req.method === 'POST' && pathname === '/api/login') {
     try {
-      const parsed = JSON.parse((await readRequestBody(req)) || '{}');
+      const parsed = parseJsonObject(await readRequestBody(req));
       const identifier = String(parsed.identifier || parsed.username || parsed.email || '').trim().toLowerCase();
       const password = typeof parsed.password === 'string' ? parsed.password : '';
       let user;
 
-      if ((identifier === ADMIN_USER.email || identifier === ADMIN_USER.username) && password === ADMIN_USER.password) {
+      if ((identifier === ADMIN_USER.email || identifier === ADMIN_USER.username) && password === ADMIN_USER.password && ADMIN_USER.password) {
         user = ADMIN_USER;
       } else {
         if (!getSupabaseConfig()) {
-          return sendJSON(res, 503, { status: 503, error: 'AUTH_NOT_CONFIGURED', message: 'Login akun terdaftar belum aktif. Admin perlu menghubungkan database Supabase ke environment Vercel.' });
+          return sendJSON(res, 503, { status: 503, error: 'AUTH_NOT_CONFIGURED', message: 'Login akun terdaftar belum aktif. Admin perlu menghubungkan database Supabase ke environment server.' });
         }
         const stored = await findRegisteredUser(identifier);
         if (stored) {
@@ -571,164 +948,249 @@ export const server = http.createServer(async (req, res) => {
         data: { username: user.username, email: user.email || '', name: user.name, role: user.role, token, avatar: user.avatar || (user.role === 'guest' ? 'T' : user.role === 'admin' ? 'A' : 'M') }
       });
     } catch (err) {
-      if (err instanceof SyntaxError) {
-        return sendJSON(res, 400, { status: 400, error: 'Bad Request', message: 'Format JSON tidak valid.' });
+      if (err instanceof RequestError) {
+        return sendJSON(res, err.status, { status: err.status, error: err.code, message: err.message });
       }
-      if (err.message === 'REQUEST_TOO_LARGE') {
-        return sendJSON(res, 413, { status: 413, error: 'Payload Too Large', message: 'Data login terlalu besar.' });
-      }
-      if (err.message === 'SUPABASE_NOT_CONFIGURED') {
-        return sendJSON(res, 503, { status: 503, error: 'AUTH_NOT_CONFIGURED', message: 'Konfigurasi sesi belum lengkap. Atur Supabase di environment Vercel.' });
+      if (err.message === 'SUPABASE_NOT_CONFIGURED' || err.message === 'SESSION_NOT_CONFIGURED') {
+        return sendJSON(res, 503, { status: 503, error: 'AUTH_NOT_CONFIGURED', message: 'Konfigurasi sesi belum lengkap. Atur SESSION_SECRET atau Supabase di environment server.' });
       }
       console.error('Login akun gagal:', err.message);
       return sendJSON(res, 503, { status: 503, error: 'AUTH_UNAVAILABLE', message: 'Layanan akun sementara tidak tersedia.' });
     }
   }
 
-  // 2. ENDPOINT CHAT: POST /api/chat
-  if (req.method === 'POST' && req.url === '/api/chat') {
-    const authHeader = req.headers['authorization'] || '';
-    let body = '';
-    let bodyTooLarge = false;
+  // ENDPOINT CHAT: POST /api/chat
+  if (req.method === 'POST' && pathname === '/api/chat') {
+    const activeUser = requireAuth(req, res);
+    if (!activeUser) return;
 
-    req.on('data', chunk => {
-      if (bodyTooLarge) return;
-      body += chunk.toString();
-      if (Buffer.byteLength(body, 'utf8') > 32000) {
-        body = '';
-        bodyTooLarge = true;
-      }
-    });
-    req.on('end', async () => {
-      if (bodyTooLarge) {
-        return sendJSON(res, 413, { status: 413, error: 'Payload Too Large', message: 'Ukuran permintaan chat terlalu besar.' });
-      }
+    try {
+      const parsed = parseJsonObject(await readRequestBody(req, 32000));
+      const message = typeof parsed.message === 'string' ? parsed.message.trim() : '';
+      const persona = typeof parsed.persona === 'string' ? parsed.persona : 'RuangAPI Assistant';
+      const botId = typeof parsed.botId === 'string' && /^[a-z0-9_-]{1,40}$/i.test(parsed.botId.trim())
+        ? parsed.botId.trim()
+        : 'bot-koding';
+      const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
 
-      if (!authHeader.startsWith('Bearer ')) {
-        return sendJSON(res, 401, {
-          status: 401,
-          error: 'Unauthorized',
-          message: 'Header Authorization: Bearer <token> tidak ditemukan.'
-        });
+      if (!message) {
+        return sendJSON(res, 400, { status: 400, error: 'Bad Request', message: 'Pesan tidak boleh kosong.' });
+      }
+      if (message.length > 4000) {
+        return sendJSON(res, 413, { status: 413, error: 'Payload Too Large', message: 'Pesan maksimal 4000 karakter.' });
       }
 
-      const token = authHeader.replace('Bearer ', '').trim();
-      const activeUser = readSession(token);
-
-      if (!activeUser) {
-        return sendJSON(res, 401, {
-          status: 401,
-          error: 'Unauthorized',
-          message: 'Sesi tidak valid atau sudah kedaluwarsa. Silakan login kembali.'
-        });
-      }
-
-      try {
-        const parsed = JSON.parse(body || '{}');
-        const message = typeof parsed.message === 'string' ? parsed.message.trim() : '';
-        const persona = typeof parsed.persona === 'string' ? parsed.persona : 'RuangAPI Assistant';
-        const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
-
-        if (!message) {
-          return sendJSON(res, 400, { status: 400, error: 'Bad Request', message: 'Pesan tidak boleh kosong.' });
-        }
-        if (message.length > 4000) {
-          return sendJSON(res, 413, { status: 413, error: 'Payload Too Large', message: 'Pesan maksimal 4000 karakter.' });
-        }
-
-        const isServerStatsCommand = message.toLowerCase() === '/server-stats';
-        if (isServerStatsCommand) {
-          const result = generateAdminCommandReply(activeUser);
-          if (!result.allowed) {
-            return sendJSON(res, 403, {
-              status: 403,
-              error: 'Forbidden',
-              role: activeUser.role,
-              message: result.reply
-            });
-          }
-
-          return sendJSON(res, 200, {
-            status: 200,
-            statusText: 'OK',
-            user: activeUser.email || activeUser.sub,
+      const isServerStatsCommand = message.toLowerCase() === '/server-stats';
+      if (isServerStatsCommand) {
+        const result = await generateAdminCommandReply(activeUser);
+        if (!result.allowed) {
+          return sendJSON(res, 403, {
+            status: 403,
+            error: 'Forbidden',
             role: activeUser.role,
-            timestamp: new Date().toISOString(),
-            reply: result.reply
+            message: result.reply
           });
         }
 
-        const localReply = getLocalReply(message);
-        if (localReply !== null) {
-          return sendJSON(res, 200, {
-            status: 200,
-            statusText: 'OK',
-            user: activeUser.email || activeUser.sub,
-            role: activeUser.role,
-            timestamp: new Date().toISOString(),
-            reply: localReply,
-            source: 'local'
-          });
-        }
-
-        const reply = await generateAIReply(message, messages, persona);
         return sendJSON(res, 200, {
           status: 200,
           statusText: 'OK',
           user: activeUser.email || activeUser.sub,
           role: activeUser.role,
           timestamp: new Date().toISOString(),
-          reply,
-          model: process.env.OPENAI_MODEL || 'gemini-4-hydrogen'
+          reply: result.reply
         });
-      } catch (err) {
-        if (err instanceof SyntaxError) {
-          return sendJSON(res, 400, { status: 400, error: 'Bad Request', message: 'Format JSON tidak valid.' });
-        }
-        if (err instanceof AIServiceError) {
-          return sendJSON(res, err.status, { status: err.status, error: err.code, message: err.message });
-        }
-        console.error('Gagal memproses permintaan chat:', err);
-        return sendJSON(res, 500, { status: 500, error: 'Internal Server Error', message: 'Terjadi kesalahan pada server chat.' });
       }
-    });
-    return;
+
+      const localReply = getLocalReply(message);
+      if (localReply !== null) {
+        await persistChatTurn(activeUser.sub, botId, message, localReply);
+        return sendJSON(res, 200, {
+          status: 200,
+          statusText: 'OK',
+          user: activeUser.email || activeUser.sub,
+          role: activeUser.role,
+          timestamp: new Date().toISOString(),
+          reply: localReply,
+          source: 'local'
+        });
+      }
+
+      const reply = await generateAIReply(message, messages, persona);
+      await persistChatTurn(activeUser.sub, botId, message, reply);
+      return sendJSON(res, 200, {
+        status: 200,
+        statusText: 'OK',
+        user: activeUser.email || activeUser.sub,
+        role: activeUser.role,
+        timestamp: new Date().toISOString(),
+        reply,
+        model: process.env.OPENAI_MODEL || DEFAULT_AI_MODEL
+      });
+    } catch (err) {
+      if (err instanceof RequestError || err instanceof AIServiceError) {
+        return sendJSON(res, err.status, { status: err.status, error: err.code, message: err.message });
+      }
+      console.error('Gagal memproses permintaan chat:', err);
+      return sendJSON(res, 500, { status: 500, error: 'Internal Server Error', message: 'Terjadi kesalahan pada server chat.' });
+    }
   }
 
-  // 3. STATIC FILE SERVER
+  // ENDPOINT RIWAYAT CHAT: GET & DELETE /api/chats
+  if ((req.method === 'GET' || req.method === 'DELETE') && pathname === '/api/chats') {
+    const activeUser = requireAuth(req, res);
+    if (!activeUser) return;
+
+    try {
+      const botId = parseBotId(requestUrl.searchParams.get('botId'));
+
+      if (req.method === 'GET') {
+        const limit = parsePaginationInt(requestUrl.searchParams.get('limit'), 'limit', { defaultValue: 20, min: 1, max: 50 });
+        const offset = parsePaginationInt(requestUrl.searchParams.get('offset'), 'offset', { defaultValue: 0, min: 0 });
+
+        if (!getSupabaseConfig()) {
+          return sendJSON(res, 200, {
+            status: 200,
+            persisted: false,
+            data: [],
+            pagination: { limit, offset, count: 0 }
+          });
+        }
+
+        const query = new URLSearchParams({
+          select: 'id,bot_id,role,content,created_at',
+          username: `eq.${activeUser.sub}`,
+          order: 'created_at.asc',
+          limit: String(limit),
+          offset: String(offset)
+        });
+        if (botId) query.set('bot_id', `eq.${botId}`);
+
+        const rows = await databaseRequest(`ruangapi_chat_messages?${query}`);
+        return sendJSON(res, 200, {
+          status: 200,
+          persisted: true,
+          data: rows,
+          pagination: { limit, offset, count: rows.length }
+        });
+      }
+
+      // DELETE /api/chats
+      if (!getSupabaseConfig()) {
+        return sendJSON(res, 200, {
+          status: 200,
+          persisted: false,
+          deleted: 0,
+          message: 'Riwayat lokal dibersihkan.'
+        });
+      }
+
+      const query = new URLSearchParams({ username: `eq.${activeUser.sub}` });
+      if (botId) query.set('bot_id', `eq.${botId}`);
+
+      const deletedRows = await databaseRequest(`ruangapi_chat_messages?${query}`, {
+        method: 'DELETE',
+        headers: { Prefer: 'return=representation' }
+      });
+      return sendJSON(res, 200, {
+        status: 200,
+        persisted: true,
+        deleted: Array.isArray(deletedRows) ? deletedRows.length : 0,
+        message: 'Riwayat percakapan berhasil dihapus.'
+      });
+    } catch (err) {
+      if (err instanceof RequestError) {
+        return sendJSON(res, err.status, { status: err.status, error: err.code, message: err.message });
+      }
+      console.error('Gagal memproses riwayat chat:', err.message);
+      return sendJSON(res, 503, { status: 503, error: 'CHAT_STORAGE_UNAVAILABLE', message: 'Penyimpanan riwayat chat belum tersedia. Periksa skema Supabase.' });
+    }
+  }
+
+  // ENDPOINT PROGRES BELAJAR: GET & PUT /api/progress
+  if ((req.method === 'GET' || req.method === 'PUT') && pathname === '/api/progress') {
+    const activeUser = requireAuth(req, res);
+    if (!activeUser) return;
+
+    try {
+      if (req.method === 'GET') {
+        if (!getSupabaseConfig()) {
+          return sendJSON(res, 200, { status: 200, persisted: false, data: [] });
+        }
+        const query = new URLSearchParams({
+          select: 'module_id,completed,updated_at',
+          username: `eq.${activeUser.sub}`,
+          order: 'module_id.asc'
+        });
+        const rows = await databaseRequest(`ruangapi_progress?${query}`);
+        return sendJSON(res, 200, { status: 200, persisted: true, data: rows });
+      }
+
+      const parsed = parseJsonObject(await readRequestBody(req));
+      const moduleId = typeof parsed.moduleId === 'string' ? parsed.moduleId.trim().toUpperCase() : '';
+      if (!VALID_MODULE_IDS.includes(moduleId)) {
+        return sendJSON(res, 400, { status: 400, error: 'VALIDATION_ERROR', message: 'moduleId harus salah satu dari P09 sampai P14.' });
+      }
+      if (typeof parsed.completed !== 'boolean') {
+        return sendJSON(res, 400, { status: 400, error: 'VALIDATION_ERROR', message: 'Field completed harus bertipe boolean.' });
+      }
+
+      if (!getSupabaseConfig()) {
+        return sendJSON(res, 200, {
+          status: 200,
+          persisted: false,
+          data: { module_id: moduleId, completed: parsed.completed }
+        });
+      }
+
+      const saved = await databaseRequest('ruangapi_progress?on_conflict=username,module_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify({
+          username: activeUser.sub,
+          module_id: moduleId,
+          completed: parsed.completed,
+          updated_at: new Date().toISOString()
+        })
+      });
+      return sendJSON(res, 200, {
+        status: 200,
+        persisted: true,
+        data: saved[0] || { module_id: moduleId, completed: parsed.completed }
+      });
+    } catch (err) {
+      if (err instanceof RequestError) {
+        return sendJSON(res, err.status, { status: err.status, error: err.code, message: err.message });
+      }
+      console.error('Gagal memproses progres belajar:', err.message);
+      return sendJSON(res, 503, { status: 503, error: 'PROGRESS_STORAGE_UNAVAILABLE', message: 'Penyimpanan progres belajar belum tersedia. Periksa skema Supabase.' });
+    }
+  }
+
+  // STATIC FILE SERVER (Whitelisted public assets only)
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return sendJSON(res, 404, { status: 404, error: 'Not Found', message: 'Endpoint tidak ditemukan.' });
+  }
+
   let requestedPath;
   try {
-    requestedPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).replace(/^\/+/, '');
+    requestedPath = decodeURIComponent(pathname).replace(/^\/+/, '');
   } catch {
     return sendJSON(res, 400, { status: 400, error: 'Bad Request', message: 'Alamat file tidak valid.' });
   }
-  const filePath = path.resolve(__dirname, requestedPath || 'index.html');
-  const relativePath = path.relative(__dirname, filePath);
-  if (
-    relativePath.startsWith('..')
-    || path.isAbsolute(relativePath)
-    || relativePath.split(path.sep).some(segment => segment.startsWith('.'))
-  ) {
-    return sendJSON(res, 404, { status: 404, error: 'Not Found', message: 'File tidak ditemukan.' });
+
+  if (!Object.hasOwn(PUBLIC_FILES, requestedPath)) {
+    return sendJSON(res, 404, { status: 404, error: 'Not Found', message: 'File atau endpoint tidak ditemukan.' });
   }
-  const extname = String(path.extname(filePath)).toLowerCase();
-  const mimeTypes = {
-    '.html': 'text/html',
-    '.js': 'text/javascript',
-    '.css': 'text/css',
-    '.json': 'application/json',
-    '.png': 'image/png',
-    '.jpg': 'image/jpg'
-  };
 
-  const contentType = mimeTypes[extname] || 'application/octet-stream';
-
+  const asset = PUBLIC_FILES[requestedPath];
+  const filePath = path.join(__dirname, asset.file);
   fs.readFile(filePath, (error, content) => {
     if (error) {
-      sendJSON(res, 404, { status: 404, error: 'Not Found', message: 'File atau endpoint tidak ditemukan' });
+      sendJSON(res, 404, { status: 404, error: 'Not Found', message: 'File atau endpoint tidak ditemukan.' });
     } else {
-      res.writeHead(200, { 'Content-Type': contentType });
-      res.end(content, 'utf-8');
+      res.writeHead(200, { 'Content-Type': asset.type });
+      res.end(req.method === 'HEAD' ? undefined : content, 'utf-8');
     }
   });
 });

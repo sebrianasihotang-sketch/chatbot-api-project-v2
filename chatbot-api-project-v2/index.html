@@ -94,7 +94,8 @@
           </div>
           <button type="submit" class="btn-login"><span>Buat akun</span><span aria-hidden="true">→</span></button>
         </form>
-        <p class="login-footnote"><span>§</span> Role admin hanya tersedia untuk akun admin.</p>      </div>
+        <p class="login-footnote"><span>§</span> Role admin hanya tersedia untuk akun admin.</p>
+      </div>
       <footer class="login-footer">© 2025 RuangAPI <span>·</span> Belajar API dengan cara yang menyenangkan</footer>
     </div>
   </section>
@@ -102,7 +103,10 @@
   <div id="dashboard-screen" class="dashboard-screen hidden">
     <header class="dashboard-topbar">
       <a class="brand dashboard-brand" href="#" aria-label="RuangAPI beranda"><span class="brand-mark">r<span>.</span></span><span>ruang<span>api</span></span></a>
-      <nav class="dashboard-nav" aria-label="Navigasi utama"><a href="#materi">Materi belajar</a></nav>
+      <nav class="dashboard-nav" aria-label="Navigasi utama">
+        <a href="#materi">Materi belajar</a>
+        <a href="/api/openapi.json" target="_blank" rel="noopener">OpenAPI JSON</a>
+      </nav>
       <div class="dashboard-user">
         <span class="avatar-ring dashboard-avatar"><span id="user-avatar-icon">🎓</span></span>
         <span class="dashboard-user-copy"><b id="info-user">Mahasiswa</b><small id="info-role">mahasiswa</small></span>
@@ -130,12 +134,18 @@
       <section id="materi" class="materials-section">
         <div class="materials-heading">
           <div><span class="eyebrow">PETA BELAJAR</span><h2>Semua materi</h2><p>Enam modul praktikum API, dari mengirim request sampai menemukan dan melaporkan cacat.</p></div>
-          <span class="materials-count"><b>06</b> MODUL</span>
+          <div class="materials-meta">
+            <div class="progress-summary" aria-live="polite">
+              <div class="progress-label-row"><span id="progress-text">0/6 Modul Selesai</span><b id="progress-percent">0%</b></div>
+              <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+            </div>
+            <span class="materials-count"><b>06</b> MODUL</span>
+          </div>
         </div>
 
         <div class="course-grid">
-          <details class="course-card">
-            <summary class="course-summary"><h3>Postman &amp; pengenalan API</h3><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <details class="course-card" data-module="P09">
+            <summary class="course-summary"><h3>Postman &amp; pengenalan API</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
               <p class="course-lead">Modul ini mengenalkan cara aplikasi saling bertukar data melalui API dan cara memeriksa pertukaran itu menggunakan Postman.</p>
               <section class="lesson-block">
@@ -183,11 +193,15 @@ HTTP/1.1 200 OK
                 <p>Domain <code>api.example.com</code> hanya contoh. Saat praktik, gunakan alamat server yang diberikan pada materi atau lingkungan latihan.</p>
               </div>
               <div class="lesson-check"><strong>Inti modul</strong><p>Kenali metode HTTP, alamat endpoint, header dan body request, lalu periksa status serta isi response sebelum menyimpulkan bahwa request berhasil.</p></div>
+              <div class="module-actions">
+                <button type="button" class="module-complete-btn" data-module="P09" aria-pressed="false">Tandai modul selesai</button>
+                <button type="button" class="module-ask-btn" data-prompt="/materi P09">Tanya AI tentang modul ini</button>
+              </div>
             </div>
           </details>
 
-          <details class="course-card">
-            <summary class="course-summary"><h3>Autentikasi token &amp; hak akses</h3><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <details class="course-card" data-module="P10">
+            <summary class="course-summary"><h3>Autentikasi token &amp; hak akses</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
               <p class="course-lead">Pelajari bagaimana server mengenali pengguna yang sedang masuk dan memastikan pengguna hanya dapat melakukan tindakan yang diizinkan.</p>
               <section class="lesson-block">
@@ -232,11 +246,15 @@ Authorization: Bearer &lt;token-dari-server&gt;</code></pre>
                 </ol>
               </section>
               <div class="lesson-check"><strong>Inti modul</strong><p>Autentikasi membuktikan identitas, otorisasi memeriksa izin. Gunakan 401 untuk masalah identitas dan 403 untuk identitas yang tidak memiliki hak.</p></div>
+              <div class="module-actions">
+                <button type="button" class="module-complete-btn" data-module="P10" aria-pressed="false">Tandai modul selesai</button>
+                <button type="button" class="module-ask-btn" data-prompt="/materi P10">Tanya AI tentang modul ini</button>
+              </div>
             </div>
           </details>
 
-          <details class="course-card">
-            <summary class="course-summary"><h3>Paginasi, filter &amp; versi API</h3><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <details class="course-card" data-module="P11">
+            <summary class="course-summary"><h3>Paginasi, filter &amp; versi API</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
               <p class="course-lead">Daftar yang besar sebaiknya dikirim bertahap dan dapat dicari. Paginasi, filter, pengurutan, serta versi API membuat penggunaan data lebih efisien dan terprediksi.</p>
               <section class="lesson-block">
@@ -275,11 +293,15 @@ Authorization: Bearer &lt;token-dari-server&gt;</code></pre>
                 <p>Uji halaman pertama, halaman lanjutan, halaman terakhir, hasil kosong, filter yang cocok dan tidak cocok, serta parameter tidak valid. Pastikan hasil tidak berulang, urutan konsisten, dan metadata sesuai isi data.</p>
               </section>
               <div class="lesson-check"><strong>Inti modul</strong><p>Batasi data dengan paginasi, buat filter dan sorting yang tervalidasi, serta pertahankan kontrak versi lama saat API berkembang.</p></div>
+              <div class="module-actions">
+                <button type="button" class="module-complete-btn" data-module="P11" aria-pressed="false">Tandai modul selesai</button>
+                <button type="button" class="module-ask-btn" data-prompt="/materi P11">Tanya AI tentang modul ini</button>
+              </div>
             </div>
           </details>
 
-          <details class="course-card">
-            <summary class="course-summary"><h3>OpenAPI &amp; integrasi data</h3><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <details class="course-card" data-module="P12">
+            <summary class="course-summary"><h3>OpenAPI &amp; integrasi data</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
               <p class="course-lead">OpenAPI mendokumentasikan kontrak HTTP API dalam format yang dapat dibaca manusia maupun alat. Kontrak yang jelas membantu frontend dan backend bekerja dengan bentuk data yang sama.</p>
               <section class="lesson-block">
@@ -329,11 +351,15 @@ Authorization: Bearer &lt;token-dari-server&gt;</code></pre>
                 <p>Bandingkan dokumentasi dengan response nyata dari server. Pastikan nama field dan tipe datanya sama. Setelah endpoint berubah, perbarui contoh, schema, dan client yang bergantung padanya. Validasi input di server tetap diperlukan walaupun form frontend sudah melakukan validasi.</p>
               </section>
               <div class="lesson-check"><strong>Inti modul</strong><p>Gunakan OpenAPI sebagai kontrak bersama: baca endpoint, parameter, schema, autentikasi, dan status response sebelum mengintegrasikan fitur.</p></div>
+              <div class="module-actions">
+                <button type="button" class="module-complete-btn" data-module="P12" aria-pressed="false">Tandai modul selesai</button>
+                <button type="button" class="module-ask-btn" data-prompt="/materi P12">Tanya AI tentang modul ini</button>
+              </div>
             </div>
           </details>
 
-          <details class="course-card">
-            <summary class="course-summary"><h3>Testing &amp; inspeksi API</h3><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <details class="course-card" data-module="P13">
+            <summary class="course-summary"><h3>Testing &amp; inspeksi API</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
               <p class="course-lead">Pengujian memastikan API merespons sesuai kontrak pada kondisi berhasil maupun gagal. Collection dan pemeriksaan otomatis membantu mengulang pengujian setelah perubahan.</p>
               <section class="lesson-block">
@@ -376,11 +402,15 @@ pm.test("response memiliki daftar data", () => {
                 <p>Fault injection berarti mensimulasikan kondisi gagal untuk memeriksa penanganan error. Lakukan hanya pada mock server atau lingkungan uji yang diizinkan, bukan layanan pihak lain. Catat skenario, hasil yang diharapkan, hasil aktual, dan bukti yang tidak memuat kredensial agar perbaikan dapat ditinjau.</p>
               </section>
               <div class="lesson-check"><strong>Inti modul</strong><p>Uji response dan kontraknya, cakup jalur sukses serta gagal, lalu jalankan kembali collection setelah perubahan untuk menemukan regresi.</p></div>
+              <div class="module-actions">
+                <button type="button" class="module-complete-btn" data-module="P13" aria-pressed="false">Tandai modul selesai</button>
+                <button type="button" class="module-ask-btn" data-prompt="/materi P13">Tanya AI tentang modul ini</button>
+              </div>
             </div>
           </details>
 
-          <details class="course-card">
-            <summary class="course-summary"><h3>Uji negatif &amp; keamanan dasar</h3><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <details class="course-card" data-module="P14">
+            <summary class="course-summary"><h3>Uji negatif &amp; keamanan dasar</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
               <p class="course-lead">Uji negatif menguji perilaku API ketika pengguna mengirim input tidak wajar, melampaui batas, atau mencoba mengakses data atau tindakan tanpa hak.</p>
               <section class="lesson-block">
@@ -421,6 +451,10 @@ Content-Type: application/json
                 <p>Setelah cacat diperbaiki, jalankan kembali seluruh collection. Uji positif harus tetap berhasil, sedangkan uji negatif tetap ditolak sesuai kontrak. Uji hanya pada lingkungan latihan yang diizinkan.</p>
               </section>
               <div class="lesson-check"><strong>Inti modul</strong><p>Gunakan kasus batas, input tidak wajar, token tidak sah, dan hak akses yang kurang untuk membuktikan bahwa server menolak dengan status serta kontrak error yang benar. Catat temuan dan uji kembali setelah perbaikan.</p></div>
+              <div class="module-actions">
+                <button type="button" class="module-complete-btn" data-module="P14" aria-pressed="false">Tandai modul selesai</button>
+                <button type="button" class="module-ask-btn" data-prompt="/materi P14">Tanya AI tentang modul ini</button>
+              </div>
             </div>
           </details>
         </div>
@@ -438,10 +472,10 @@ Content-Type: application/json
     <section class="chat-widget-window" role="dialog" aria-modal="false" aria-labelledby="active-bot-name">
       <header class="widget-header">
         <span class="widget-avatar" id="active-bot-avatar">✳</span>
-        <span class="widget-heading"><b id="active-bot-name">RuangAPI AI</b><span id="active-bot-status">Asisten belajar & tanya jawab</span><span class="widget-ai-status" id="ai-connection-status"><i></i><span>Memeriksa layanan AI...</span></span></span>
+        <span class="widget-heading"><b id="active-bot-name">RuangAPI AI</b><span id="active-bot-status">Asisten belajar &amp; tanya jawab</span><span class="widget-ai-status" id="ai-connection-status"><i></i><span>Memeriksa layanan AI...</span></span></span>
         <div class="widget-actions">
           <button type="button" id="btn-clear-chat" class="widget-icon-button" title="Percakapan baru" aria-label="Bersihkan percakapan">↻</button>
-          <button type="button" id="btn-toggle-api" class="widget-icon-button" title="Pengaturan token & API" aria-label="Pengaturan token dan API">⚙</button>
+          <button type="button" id="btn-toggle-api" class="widget-icon-button" title="Pengaturan token &amp; API" aria-label="Pengaturan token dan API">⚙</button>
           <button type="button" id="btn-close-chat" class="widget-icon-button close-widget" title="Tutup chat" aria-label="Tutup chat">×</button>
         </div>
       </header>
@@ -450,12 +484,13 @@ Content-Type: application/json
       <select id="bot-selector" class="bot-selector">
         <option value="bot-koding" data-name="RuangAPI AI" data-persona="Asisten belajar API yang ramah dan jelas" data-avatar="✳">Asisten belajar API</option>
         <option value="bot-security" data-name="Junaidi Security" data-persona="Ahli autentikasi token dan hak akses" data-avatar="🛡️">Ahli keamanan API</option>
-        <option value="bot-db" data-name="Rahmat Database" data-persona="Asisten database, SQL, dan pengolahan data" data-avatar="🗄️">Asisten database & SQL</option>
+        <option value="bot-db" data-name="Rahmat Database" data-persona="Asisten database, SQL, dan pengolahan data" data-avatar="🗄️">Asisten database &amp; SQL</option>
         <option value="bot-custom" data-name="SebriAI Assistant" data-persona="Asisten umum untuk berbagai pertanyaan" data-avatar="🤖">Asisten umum</option>
       </select>
 
       <div id="api-config-drawer" class="api-drawer hidden">
         <div class="drawer-header"><span>Pengaturan koneksi API</span><span id="http-status-indicator" class="http-pill">HTTP 200</span></div>
+        <div class="supabase-status-row"><span class="tiny-label">Database Supabase</span><span id="supabase-status-indicator" class="supabase-pill">Memeriksa...</span></div>
         <label class="tiny-label" for="active-token">Bearer token <span>· dapat diedit untuk uji 401</span></label>
         <input type="text" id="active-token" class="token-input" autocomplete="off" />
         <label class="tiny-label" for="connection-mode">Mode server</label>
@@ -472,7 +507,7 @@ Content-Type: application/json
       <form id="chat-form" class="widget-input-bar">
         <input type="text" id="chat-input" placeholder="Tulis pertanyaan atau perintah..." autocomplete="off" required aria-label="Pesan untuk asisten RuangAPI" />
         <button type="button" id="btn-quick-emoji" class="widget-emoji" title="Sisipkan emoji" aria-label="Sisipkan emoji">☺</button>
-        <button type="button" id="btn-inspect-last" class="widget-inspect" title="Lihat detail HTTP & JSON" aria-label="Lihat detail HTTP dan JSON">{ }</button>
+        <button type="button" id="btn-inspect-last" class="widget-inspect" title="Lihat detail HTTP &amp; JSON" aria-label="Lihat detail HTTP dan JSON">{ }</button>
         <button type="submit" class="widget-send" title="Kirim pesan" aria-label="Kirim pesan">↑</button>
       </form>
       <footer class="widget-footer">Jawaban AI dapat keliru. Periksa kembali informasi penting.</footer>

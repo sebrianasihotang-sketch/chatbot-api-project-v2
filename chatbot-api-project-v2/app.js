@@ -6,6 +6,10 @@ let currentBot = {
   avatar: '✳'
 };
 const conversationHistory = new Map();
+const completedModules = new Set();
+const ALL_MODULES = ['P09', 'P10', 'P11', 'P12', 'P13', 'P14'];
+let currentUser = null;
+let isSending = false;
 
 // Elemen DOM
 const loginScreen = document.getElementById('login-screen');
@@ -33,6 +37,7 @@ const infoRole = document.getElementById('info-role');
 const activeTokenInput = document.getElementById('active-token');
 const connectionMode = document.getElementById('connection-mode');
 const httpStatusIndicator = document.getElementById('http-status-indicator');
+const supabaseStatusIndicator = document.getElementById('supabase-status-indicator');
 const apiConfigDrawer = document.getElementById('api-config-drawer');
 const btnToggleApi = document.getElementById('btn-toggle-api');
 
@@ -52,10 +57,191 @@ const btnLogout = document.getElementById('btn-logout');
 const btnQuickEmoji = document.getElementById('btn-quick-emoji');
 const btnInspectLast = document.getElementById('btn-inspect-last');
 
+const progressText = document.getElementById('progress-text');
+const progressPercent = document.getElementById('progress-percent');
+const progressFill = document.getElementById('progress-fill');
+
 // Format jam HH:MM ala aplikasi chat
-function getCurrentTime() {
-  const now = new Date();
-  return now.toTimeString().slice(0, 5);
+function getCurrentTime(isoString = null) {
+  const date = isoString ? new Date(isoString) : new Date();
+  if (Number.isNaN(date.getTime())) return new Date().toTimeString().slice(0, 5);
+  return date.toTimeString().slice(0, 5);
+}
+
+async function safeReadJSON(response) {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { message: `Server mengembalikan respons non-JSON (HTTP ${response.status}).` };
+  }
+}
+
+function getProgressStorageKey(username) {
+  return `ruangapi_progress_${username || 'guest'}`;
+}
+
+function saveLocalProgress(username) {
+  try {
+    localStorage.setItem(getProgressStorageKey(username), JSON.stringify([...completedModules]));
+  } catch {
+    // Abaikan jika penyimpanan lokal dibatasi browser
+  }
+}
+
+function loadLocalProgress(username) {
+  completedModules.clear();
+  try {
+    const raw = localStorage.getItem(getProgressStorageKey(username));
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      for (const id of parsed) {
+        if (ALL_MODULES.includes(id)) completedModules.add(id);
+      }
+    }
+  } catch {
+    // Abaikan data penyimpanan rusak
+  }
+}
+
+function renderModuleProgress() {
+  const count = completedModules.size;
+  const total = ALL_MODULES.length;
+  const pct = Math.round((count / total) * 100);
+
+  if (progressText) progressText.textContent = `${count}/${total} Modul Selesai`;
+  if (progressPercent) progressPercent.textContent = `${pct}%`;
+  if (progressFill) progressFill.style.width = `${pct}%`;
+
+  document.querySelectorAll('.course-card[data-module]').forEach(card => {
+    const moduleId = card.dataset.module;
+    const isDone = completedModules.has(moduleId);
+    card.classList.toggle('completed', isDone);
+
+    const badge = card.querySelector('.course-badge');
+    if (badge) badge.textContent = isDone ? 'Selesai' : '';
+
+    const btn = card.querySelector('.module-complete-btn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(isDone));
+      btn.classList.toggle('active', isDone);
+      btn.textContent = isDone ? '✓ Modul selesai' : 'Tandai modul selesai';
+    }
+  });
+}
+
+async function loadModuleProgress() {
+  const token = activeTokenInput.value.trim();
+  const username = currentUser?.username || 'guest';
+  loadLocalProgress(username);
+  renderModuleProgress();
+
+  if (!token) return;
+  try {
+    const response = await fetch('/api/progress', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!response.ok) return;
+    const result = await safeReadJSON(response);
+    if (result.persisted && Array.isArray(result.data)) {
+      completedModules.clear();
+      for (const item of result.data) {
+        if (item.completed && ALL_MODULES.includes(item.module_id)) {
+          completedModules.add(item.module_id);
+        }
+      }
+      saveLocalProgress(username);
+      renderModuleProgress();
+    }
+  } catch {
+    // Gunakan fallback lokal saat offline
+  }
+}
+
+async function toggleModuleCompletion(moduleId) {
+  if (!ALL_MODULES.includes(moduleId)) return;
+  const nextCompleted = !completedModules.has(moduleId);
+  if (nextCompleted) {
+    completedModules.add(moduleId);
+  } else {
+    completedModules.delete(moduleId);
+  }
+  const username = currentUser?.username || 'guest';
+  saveLocalProgress(username);
+  renderModuleProgress();
+
+  const token = activeTokenInput.value.trim();
+  if (!token) return;
+  try {
+    const response = await fetch('/api/progress', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ moduleId, completed: nextCompleted })
+    });
+    if (response.ok) {
+      updateHttpBadge(response.status, true);
+    }
+  } catch {
+    // Tetap simpan secara lokal jika server sementara tidak terjangkau
+  }
+}
+
+async function loadBotConversation(botId, authMeta = null) {
+  const token = activeTokenInput.value.trim();
+  chatMessages.innerHTML = '';
+
+  let loadedFromServer = false;
+  if (token) {
+    try {
+      const response = await fetch(`/api/chats?botId=${encodeURIComponent(botId)}&limit=30&offset=0`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (response.ok) {
+        const result = await safeReadJSON(response);
+        if (result.persisted && Array.isArray(result.data) && result.data.length > 0) {
+          loadedFromServer = true;
+          const history = [];
+          for (const item of result.data) {
+            const sender = item.role === 'user' ? 'user' : 'bot';
+            appendMessage(sender, item.content, null, false, item.created_at);
+            history.push({ role: item.role, content: item.content });
+          }
+          conversationHistory.set(botId, history.slice(-10));
+        }
+      }
+    } catch {
+      // Abaikan kegagalan jaringan saat memuat riwayat awal
+    }
+  }
+
+  if (!loadedFromServer) {
+    const localHistory = conversationHistory.get(botId) || [];
+    if (localHistory.length > 0) {
+      for (const item of localHistory) {
+        appendMessage(item.role === 'user' ? 'user' : 'bot', item.content);
+      }
+      return;
+    }
+
+    const userName = currentUser?.name || 'Pengguna';
+    if (authMeta) {
+      appendMessage(
+        'bot',
+        `Halo **${userName}**! Selamat datang di **RuangAPI**. Tanyakan materi P09–P14 atau coba perintah \`/help\` dan \`/materi\`.`,
+        authMeta
+      );
+    } else {
+      appendMessage(
+        'bot',
+        `Kamu sekarang berbicara dengan **${currentBot.name}**. Tanyakan apa saja yang ingin kamu pelajari.`
+      );
+    }
+  }
 }
 
 // Buka/tutup laci konfigurasi Token API
@@ -74,7 +260,7 @@ botSelector.addEventListener('change', () => {
   activeBotAvatar.textContent = currentBot.avatar;
   activeBotName.textContent = currentBot.name;
   activeBotStatus.textContent = currentBot.persona;
-  appendMessage('bot', `Kamu sekarang berbicara dengan **${currentBot.name}**. Tanyakan apa saja yang ingin kamu pelajari.`);
+  loadBotConversation(currentBot.id);
 });
 
 // Proses Login ke Endpoint POST /api/login
@@ -92,15 +278,15 @@ loginForm.addEventListener('submit', async (e) => {
       body: JSON.stringify({ identifier, password })
     });
 
-    const result = await response.json();
+    const result = await safeReadJSON(response);
     if (!response.ok) {
       showLoginError(result.message || 'Gagal login!');
       return;
     }
 
-    startSession(result.data);
-  } catch (err) {
-    showLoginError('Server tidak dapat dihubungi. Pastikan fungsi API sudah ter-deploy.');
+    startSession(result.data, { endpoint: 'POST /api/login', status: '200 OK' });
+  } catch {
+    showLoginError('Server tidak dapat dihubungi. Pastikan server lokal (node server.mjs) atau fungsi API Vercel aktif.');
   }
 });
 
@@ -143,14 +329,14 @@ registerForm.addEventListener('submit', async (e) => {
         password: registerPasswordInput.value
       })
     });
-    const result = await response.json();
+    const result = await safeReadJSON(response);
     if (!response.ok) {
       showLoginError(result.message || 'Pendaftaran gagal.');
       return;
     }
-    startSession(result.data);
+    startSession(result.data, { endpoint: 'POST /api/register', status: '201 Created' });
   } catch {
-    showLoginError('Server pendaftaran tidak dapat dihubungi. Periksa deploy Vercel dan konfigurasi database.');
+    showLoginError('Server pendaftaran tidak dapat dihubungi. Pastikan server lokal atau fungsi API Vercel aktif.');
   }
 });
 
@@ -159,7 +345,8 @@ function showLoginError(msg) {
   loginAlert.classList.remove('hidden');
 }
 
-function startSession(userData) {
+function startSession(userData, authMeta = { endpoint: 'POST /api/login', status: '200 OK' }) {
+  currentUser = userData;
   sessionStorage.setItem('sapateman_session', JSON.stringify(userData));
   userAvatarIcon.textContent = userData.avatar || '🎓';
   infoUser.textContent = userData.name;
@@ -172,22 +359,17 @@ function startSession(userData) {
   chatLauncher.classList.remove('hidden');
   chatLauncher.setAttribute('aria-expanded', 'false');
   updateAIConnectionStatus();
-
-  chatMessages.innerHTML = '';
-  appendMessage(
-    'bot',
-    `Halo **${userData.name}**! Selamat datang di **RuangAPI**. Tanyakan materi P09–P14 atau coba perintah \`/help\` dan \`/materi\`.`,
-    {
-      endpoint: 'POST /api/login',
-      status: '200 OK'
-    }
-  );
+  loadModuleProgress();
+  loadBotConversation(currentBot.id, authMeta);
 }
 
 // Tombol Logout
 btnLogout.addEventListener('click', () => {
   sessionStorage.removeItem('sapateman_session');
   conversationHistory.clear();
+  completedModules.clear();
+  currentUser = null;
+  renderModuleProgress();
   setAuthMode('login');
   closeChat();
   chatLauncher.classList.add('hidden');
@@ -200,8 +382,19 @@ btnLogout.addEventListener('click', () => {
 });
 
 // Bersihkan Chat
-btnClearChat.addEventListener('click', () => {
+btnClearChat.addEventListener('click', async () => {
   conversationHistory.delete(currentBot.id);
+  const token = activeTokenInput.value.trim();
+  if (token) {
+    try {
+      await fetch(`/api/chats?botId=${encodeURIComponent(currentBot.id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    } catch {
+      // Tetap bersihkan tampilan lokal
+    }
+  }
   chatMessages.innerHTML = '';
   appendMessage('bot', 'Riwayat percakapan telah dibersihkan. Silakan mulai obrolan baru!');
 });
@@ -220,11 +413,24 @@ btnInspectLast.addEventListener('click', () => {
 document.querySelectorAll('.chip').forEach(chip => {
   chip.addEventListener('click', () => {
     chatInput.value = chip.dataset.prompt;
-    chatForm.dispatchEvent(new Event('submit'));
+    chatForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   });
 });
 
-// Efek "Sedang mengetik .." di kontak kiri & ruang chat (persis gambar SapaTeman)
+// Tombol selesai & tanya AI pada tiap kartu modul
+document.querySelectorAll('.module-complete-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    toggleModuleCompletion(btn.dataset.module);
+  });
+});
+
+document.querySelectorAll('.module-ask-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    openChat(btn.dataset.prompt || '');
+  });
+});
+
+// Efek "Sedang mengetik .."
 function setBotTyping(isTyping) {
   if (isTyping) {
     typingText.textContent = `${currentBot.name} sedang mengetik ..`;
@@ -237,9 +443,12 @@ function setBotTyping(isTyping) {
 // Kirim Pesan ke Endpoint POST /api/chat
 chatForm.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (isSending) return;
+
   const text = chatInput.value.trim();
   if (!text) return;
 
+  isSending = true;
   chatInput.value = '';
   appendMessage('user', text);
 
@@ -257,7 +466,7 @@ chatForm.addEventListener('submit', async (e) => {
   };
 
   setBotTyping(true);
-  await new Promise(r => setTimeout(r, 480));
+  await new Promise(r => setTimeout(r, 320));
 
   try {
     const response = await fetch('/api/chat', {
@@ -266,7 +475,7 @@ chatForm.addEventListener('submit', async (e) => {
       body: JSON.stringify(requestPayload)
     });
 
-    const data = await response.json();
+    const data = await safeReadJSON(response);
     setBotTyping(false);
     updateHttpBadge(response.status, response.ok);
 
@@ -291,25 +500,25 @@ chatForm.addEventListener('submit', async (e) => {
     );
   } catch (err) {
     setBotTyping(false);
+    updateHttpBadge(503, false);
 
     if (connectionMode.value === 'local') {
-      updateHttpBadge(503, false);
       appendMessage(
         'bot',
         'Gagal terhubung ke http://localhost:3000. Pastikan kamu sudah menyalakan `Jalankan_Server.bat` atau `node server.mjs`.',
         { error: err.message },
         true
       );
-      return;
+    } else {
+      appendMessage(
+        'bot',
+        'Tidak dapat terhubung ke server RuangAPI. Pastikan server lokal atau deploy Vercel berjalan, lalu coba lagi.',
+        { error: err.message },
+        true
+      );
     }
-
-    updateHttpBadge(503, false);
-    appendMessage(
-      'bot',
-      'Tidak dapat terhubung ke server RuangAPI. Jalankan Jalankan_Server.bat, lalu coba lagi.',
-      { error: err.message },
-      true
-    );
+  } finally {
+    isSending = false;
   }
 });
 
@@ -322,8 +531,8 @@ function updateHttpBadge(status, isOk) {
   }
 }
 
-// Render balon chat dengan jam & tanda centang biru ala SapaTeman
-function appendMessage(sender, text, rawMeta = null, isError = false) {
+// Render balon chat dengan jam & tanda centang
+function appendMessage(sender, text, rawMeta = null, isError = false, timestamp = null) {
   const row = document.createElement('div');
   row.className = `msg-row ${sender} ${isError ? 'error' : ''}`;
 
@@ -346,7 +555,7 @@ function appendMessage(sender, text, rawMeta = null, isError = false) {
   bubble.innerHTML = `
     <div>${formattedText}</div>
     <div class="bubble-meta">
-      <span>${getCurrentTime()}</span>
+      <span>${getCurrentTime(timestamp)}</span>
       ${checkMark}
     </div>
   `;
@@ -380,7 +589,7 @@ window.addEventListener('DOMContentLoaded', () => {
     try {
       const userData = JSON.parse(saved);
       if (typeof userData.token === 'string' && userData.token.includes('.')) {
-        startSession(userData);
+        startSession(userData, { endpoint: 'Session restored', status: '200 OK' });
       } else {
         sessionStorage.removeItem('sapateman_session');
       }
@@ -393,19 +602,47 @@ window.addEventListener('DOMContentLoaded', () => {
 async function updateAIConnectionStatus() {
   aiConnectionStatus.classList.remove('error');
   aiConnectionStatus.lastElementChild.textContent = 'Memeriksa layanan AI...';
+  if (supabaseStatusIndicator) {
+    supabaseStatusIndicator.classList.remove('error', 'ok');
+    supabaseStatusIndicator.textContent = 'Memeriksa...';
+  }
+
   try {
-    const response = await fetch('/api/health');
+    const response = await fetch('/api/health?checkDb=1');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const health = await response.json();
+    const health = await safeReadJSON(response);
+
     aiConnectionStatus.lastElementChild.textContent = health.aiConfigured
       ? `AI aktif · ${health.model}`
       : health.localKnowledge
         ? 'Materi lokal aktif · AI opsional'
         : 'API key AI belum diatur';
     aiConnectionStatus.classList.toggle('error', !health.aiConfigured && !health.localKnowledge);
+
+    if (supabaseStatusIndicator) {
+      if (health.supabaseConfigured) {
+        if (health.databaseReachable === true) {
+          supabaseStatusIndicator.textContent = 'Supabase terhubung';
+          supabaseStatusIndicator.classList.add('ok');
+        } else if (health.databaseReachable === false) {
+          supabaseStatusIndicator.textContent = 'Tabel/koneksi belum siap';
+          supabaseStatusIndicator.classList.add('error');
+        } else {
+          supabaseStatusIndicator.textContent = 'Terkonfigurasi';
+          supabaseStatusIndicator.classList.add('ok');
+        }
+      } else {
+        supabaseStatusIndicator.textContent = 'Belum dikonfigurasi';
+        supabaseStatusIndicator.classList.add('error');
+      }
+    }
   } catch {
     aiConnectionStatus.lastElementChild.textContent = 'Server AI tidak tersedia';
     aiConnectionStatus.classList.add('error');
+    if (supabaseStatusIndicator) {
+      supabaseStatusIndicator.textContent = 'Server tidak terjangkau';
+      supabaseStatusIndicator.classList.add('error');
+    }
   }
 }
 
