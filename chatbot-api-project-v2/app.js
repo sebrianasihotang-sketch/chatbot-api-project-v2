@@ -670,3 +670,90 @@ window.addEventListener('keydown', (event) => {
     closeChat();
   }
 });
+
+function initModuleQuizzes() {
+  document.querySelectorAll('.module-quiz').forEach(quiz => {
+    const questions = Array.from(quiz.querySelectorAll('.quiz-question'));
+    const scorePill = quiz.querySelector('.quiz-score-pill');
+    const checkBtn = quiz.querySelector('.quiz-check-btn');
+    const resetBtn = quiz.querySelector('.quiz-reset-btn');
+    if (!questions.length || !scorePill || !checkBtn || !resetBtn) return;
+
+    function clearQuizState(resetSelection = false) {
+      questions.forEach(question => {
+        question.querySelectorAll('.quiz-option').forEach(option => {
+          option.classList.remove('correct', 'wrong', 'reveal-correct');
+          if (resetSelection) {
+            const input = option.querySelector('input[type="radio"]');
+            if (input) input.checked = false;
+          }
+        });
+        const feedback = question.querySelector('.quiz-feedback');
+        if (feedback) {
+          feedback.classList.add('hidden');
+          feedback.classList.remove('ok', 'err');
+          feedback.textContent = '';
+        }
+      });
+      if (resetSelection) {
+        scorePill.classList.remove('pass', 'warn');
+        scorePill.textContent = 'Belum dinilai';
+      }
+    }
+
+    checkBtn.addEventListener('click', () => {
+      const answeredCount = questions.filter(q => q.querySelector('input[type="radio"]:checked')).length;
+      if (answeredCount < questions.length) {
+        scorePill.classList.remove('pass');
+        scorePill.classList.add('warn');
+        scorePill.textContent = `Jawab semua soal dulu (${answeredCount}/${questions.length})`;
+        return;
+      }
+
+      clearQuizState(false);
+      let correctCount = 0;
+
+      questions.forEach(question => {
+        const expected = question.dataset.answer;
+        const selected = question.querySelector('input[type="radio"]:checked');
+        const selectedLabel = selected?.closest('.quiz-option');
+        const feedback = question.querySelector('.quiz-feedback');
+        const explanation = feedback?.dataset.explanation || '';
+
+        if (selected && selected.value === expected) {
+          correctCount += 1;
+          selectedLabel?.classList.add('correct');
+          if (feedback) {
+            feedback.textContent = `✓ Benar — ${explanation}`;
+            feedback.classList.add('ok');
+            feedback.classList.remove('hidden');
+          }
+        } else {
+          selectedLabel?.classList.add('wrong');
+          const correctInput = question.querySelector(`input[type="radio"][value="${expected}"]`);
+          correctInput?.closest('.quiz-option')?.classList.add('reveal-correct');
+          if (feedback) {
+            feedback.textContent = `✕ Kurang tepat — ${explanation}`;
+            feedback.classList.add('err');
+            feedback.classList.remove('hidden');
+          }
+        }
+      });
+
+      scorePill.classList.remove('pass', 'warn');
+      if (correctCount === questions.length) {
+        scorePill.classList.add('pass');
+        scorePill.textContent = `Skor ${correctCount}/${questions.length} · Sangat baik!`;
+      } else {
+        scorePill.classList.add('warn');
+        scorePill.textContent = `Skor ${correctCount}/${questions.length} · Tinjau lagi`;
+      }
+    });
+
+    resetBtn.addEventListener('click', () => {
+      clearQuizState(true);
+    });
+  });
+}
+
+initModuleQuizzes();

@@ -214,6 +214,13 @@ test('Static file server serves public assets and blocks internal files with 404
   assert.equal(indexRes.status, 200);
   assert.match(indexRes.text, /RuangAPI/);
 
+  for (const moduleImage of ['modul-p09.jpg', 'modul-p10.jpg', 'modul-p11.jpg', 'modul-p12.jpg', 'modul-p13.jpg', 'modul-p14.jpg']) {
+    const imgRes = await dispatchRequest('GET', `/images/${moduleImage}`);
+    assert.equal(imgRes.status, 200, `Expected 200 for /images/${moduleImage}`);
+    assert.equal(imgRes.headers['Content-Type'], 'image/jpeg');
+    assert.ok(imgRes.text.length > 0);
+  }
+
   for (const blockedPath of ['/server.mjs', '/.env', '/package.json', '/supabase/schema.sql', '/api/login.mjs']) {
     const blockedRes = await dispatchRequest('GET', blockedPath);
     assert.equal(blockedRes.status, 404, `Expected 404 for ${blockedPath}`);

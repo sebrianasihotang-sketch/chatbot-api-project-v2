@@ -20,7 +20,13 @@ const PUBLIC_FILES = {
   '': { file: 'index.html', type: 'text/html; charset=utf-8' },
   'index.html': { file: 'index.html', type: 'text/html; charset=utf-8' },
   'app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8' },
-  'style.css': { file: 'style.css', type: 'text/css; charset=utf-8' }
+  'style.css': { file: 'style.css', type: 'text/css; charset=utf-8' },
+  'images/modul-p09.jpg': { file: 'images/modul-p09.jpg', type: 'image/jpeg' },
+  'images/modul-p10.jpg': { file: 'images/modul-p10.jpg', type: 'image/jpeg' },
+  'images/modul-p11.jpg': { file: 'images/modul-p11.jpg', type: 'image/jpeg' },
+  'images/modul-p12.jpg': { file: 'images/modul-p12.jpg', type: 'image/jpeg' },
+  'images/modul-p13.jpg': { file: 'images/modul-p13.jpg', type: 'image/jpeg' },
+  'images/modul-p14.jpg': { file: 'images/modul-p14.jpg', type: 'image/jpeg' }
 };
 
 const COURSE_MODULES = {
@@ -1190,7 +1196,7 @@ export const server = http.createServer(async (req, res) => {
       sendJSON(res, 404, { status: 404, error: 'Not Found', message: 'File atau endpoint tidak ditemukan.' });
     } else {
       res.writeHead(200, { 'Content-Type': asset.type });
-      res.end(req.method === 'HEAD' ? undefined : content, 'utf-8');
+      res.end(req.method === 'HEAD' ? undefined : content);
     }
   });
 });

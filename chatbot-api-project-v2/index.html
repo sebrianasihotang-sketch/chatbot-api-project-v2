@@ -146,52 +146,142 @@
           <details class="course-card" data-module="P09">
             <summary class="course-summary"><h3>Postman &amp; pengenalan API</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
-              <p class="course-lead">Modul ini mengenalkan cara aplikasi saling bertukar data melalui API dan cara memeriksa pertukaran itu menggunakan Postman.</p>
+              <p class="course-lead">Modul ini mengenalkan cara aplikasi saling bertukar data melalui HTTP API, membaca anatomi URL dan response, serta menguji endpoint secara terstruktur menggunakan Postman.</p>
+              <figure class="lesson-figure">
+                <img src="images/modul-p09.jpg" alt="Ilustrasi alur request dan response HTTP antara client laptop, jembatan API, dan server dengan balasan 200 OK" loading="lazy" />
+                <figcaption>Alur dasar API: client mengirim request (GET/POST) melalui endpoint, server memprosesnya, lalu membalas data JSON beserta status HTTP.</figcaption>
+              </figure>
               <section class="lesson-block">
-                <h4>1. Memahami API dan alur request–response</h4>
-                <p>API (Application Programming Interface) adalah aturan yang dipakai aplikasi untuk meminta layanan atau data dari aplikasi lain. Client mengirim <em>request</em> ke server melalui sebuah endpoint. Server memprosesnya, lalu mengirim <em>response</em> berisi status dan data. Contohnya, halaman katalog meminta daftar buku dari server; server membalas dengan data berformat JSON.</p>
-                <p>Endpoint adalah alamat untuk suatu fungsi, misalnya <code>/api/books</code>. URL lengkap biasanya terdiri dari alamat server, versi API, dan path endpoint. Parameter query dapat ditambahkan untuk mengatur hasil, misalnya <code>?limit=10</code>.</p>
+                <h4>1. Memahami API dengan analogi restoran</h4>
+                <p>API (Application Programming Interface) adalah kontrak atau jembatan komunikasi antara dua perangkat lunak. Bayangkan kamu duduk di restoran sebagai <strong>Client</strong>, dapur yang menyiapkan makanan adalah <strong>Server &amp; Database</strong>, sedangkan pelayan yang membawa pesananmu ke dapur dan mengantarkan makanan kembali ke meja adalah <strong>API</strong>.</p>
+                <p>Client tidak perlu tahu bagaimana cara dapur memasak atau bagaimana struktur database disimpan; client cukup mengirim <em>request</em> sesuai format menu (endpoint), lalu menerima <em>response</em> berisi kode status, header, dan data JSON.</p>
               </section>
               <section class="lesson-block">
-                <h4>2. Metode HTTP dan bagian request</h4>
+                <h4>2. Anatomi URL endpoint, path parameter, dan query parameter</h4>
+                <p>Sebelum mengirim request di Postman, pahami bagian-bagian alamat endpoint agar tidak salah menaruh parameter:</p>
+                <div class="lesson-example">
+                  <pre><code>https://api.ruangapi.id/api/v1/books/42?include=author&amp;lang=id
+└─┬──┘ └──────┬───────┘ └──┬─┘ └─┬─┘ └┬┘ └───────────┬──────────┘
+protokol     host        versi resource path param   query parameter</code></pre>
+                </div>
                 <ul>
-                  <li><strong>GET</strong> mengambil data tanpa mengubahnya.</li>
-                  <li><strong>POST</strong> mengirim data untuk membuat suatu resource.</li>
-                  <li><strong>PUT</strong> mengganti data secara keseluruhan, sedangkan <strong>PATCH</strong> memperbarui sebagian data.</li>
-                  <li><strong>DELETE</strong> meminta penghapusan resource.</li>
+                  <li><strong>Protokol &amp; Host:</strong> menentukan alamat server tujuan (mis. <code>https://api.example.com</code> atau <code>http://localhost:3000</code>).</li>
+                  <li><strong>Path parameter (<code>/books/42</code>):</strong> menunjuk satu data spesifik berdasarkan identitasnya (ID).</li>
+                  <li><strong>Query parameter (<code>?include=author&amp;lang=id</code>):</strong> menyaring, mengurutkan, atau mengatur tampilan hasil tanpa mengubah resource yang dituju.</li>
                 </ul>
-                <p>Request dapat berisi URL, query parameter, header, dan body. Header menyampaikan informasi tambahan seperti <code>Accept: application/json</code> atau <code>Content-Type: application/json</code>. Body umumnya dipakai pada POST, PUT, dan PATCH.</p>
               </section>
               <section class="lesson-block">
-                <h4>3. Membaca response dengan benar</h4>
-                <p>Mulailah dari status HTTP: <strong>200</strong> berarti berhasil, <strong>201</strong> resource berhasil dibuat, <strong>204</strong> berhasil tanpa isi response, <strong>400</strong> request tidak valid, <strong>401</strong> belum terautentikasi, <strong>403</strong> tidak memiliki izin, <strong>404</strong> data atau endpoint tidak ditemukan, dan <strong>500</strong> menandakan masalah di server.</p>
-                <p>Periksa juga waktu respons, header, dan body JSON. Status sukses saja belum menjamin isinya sesuai kebutuhan; pastikan nama properti, tipe data, dan jumlah hasilnya benar.</p>
+                <h4>3. Perbandingan lengkap metode HTTP</h4>
+                <p>Setiap metode HTTP memiliki makna dan perilaku yang berbeda terhadap data di server:</p>
+                <div class="lesson-table-wrap">
+                  <table class="lesson-table">
+                    <thead>
+                      <tr><th>Metode</th><th>Fungsi Utama</th><th>Butuh Body?</th><th>Idempoten?</th><th>Status Umum</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><code>GET</code></td><td>Membaca satu atau daftar data</td><td>Tidak</td><td>Ya</td><td><code>200 OK</code></td></tr>
+                      <tr><td><code>POST</code></td><td>Membuat data baru atau aksi proses</td><td>Ya (JSON)</td><td>Tidak</td><td><code>201 Created</code> / <code>200</code></td></tr>
+                      <tr><td><code>PUT</code></td><td>Mengganti seluruh isi resource</td><td>Ya (lengkap)</td><td>Ya</td><td><code>200 OK</code> / <code>204</code></td></tr>
+                      <tr><td><code>PATCH</code></td><td>Memperbarui sebagian field saja</td><td>Ya (sebagian)</td><td>Umumnya ya</td><td><code>200 OK</code></td></tr>
+                      <tr><td><code>DELETE</code></td><td>Menghapus resource tertentu</td><td>Jarang</td><td>Ya</td><td><code>204 No Content</code> / <code>200</code></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p><em>Idempoten</em> berarti mengirim request yang sama berulang kali menghasilkan kondisi akhir resource yang tetap sama (misalnya menghapus ID 5 dua kali tetap berarti data ID 5 tidak ada), sedangkan <code>POST</code> berulang bisa membuat banyak data baru.</p>
               </section>
               <section class="lesson-block">
-                <h4>4. Mengirim request pertama di Postman</h4>
-                <ol>
-                  <li>Buat request baru dan pilih metode, misalnya <strong>GET</strong>.</li>
-                  <li>Masukkan URL endpoint. Tambahkan query melalui tab <strong>Params</strong> agar nama dan nilainya mudah diperiksa.</li>
-                  <li>Atur header atau body pada tab yang sesuai. Untuk JSON, pilih format raw JSON dan sertakan <code>Content-Type</code>.</li>
-                  <li>Tekan <strong>Send</strong>, lalu baca status, waktu respons, dan body.</li>
-                  <li>Simpan request ke collection supaya dapat dijalankan kembali.</li>
-                </ol>
+                <h4>4. Membaca kelas status HTTP dengan cepat</h4>
+                <ul>
+                  <li><strong>2xx (Sukses):</strong> <code>200 OK</code> berhasil dengan data, <code>201 Created</code> resource baru dibuat, <code>204 No Content</code> berhasil tanpa body balasan.</li>
+                  <li><strong>3xx (Pengalihan):</strong> URL dipindahkan sementara atau permanen ke alamat lain.</li>
+                  <li><strong>4xx (Kesalahan Client):</strong> <code>400 Bad Request</code> format/input salah, <code>401 Unauthorized</code> belum terautentikasi, <code>403 Forbidden</code> tidak punya izin, <code>404 Not Found</code> tidak ditemukan, <code>409 Conflict</code> data bentrok/duplikat.</li>
+                  <li><strong>5xx (Kesalahan Server):</strong> <code>500 Internal Server Error</code> atau <code>503 Service Unavailable</code> menandakan gangguan di sisi backend/database.</li>
+                </ul>
               </section>
-              <div class="lesson-example">
-                <h4>Contoh request dan response</h4>
-                <pre><code>GET https://api.example.com/v1/books?limit=2
+              <section class="lesson-block">
+                <h4>5. Contoh request GET dan POST di Postman</h4>
+                <div class="lesson-example">
+                  <h4>Contoh 1 — Membaca data (GET)</h4>
+                  <pre><code>GET https://api.example.com/v1/books?limit=2
 Accept: application/json
 
 HTTP/1.1 200 OK
+Content-Type: application/json
 {
   "data": [
     { "id": 1, "title": "Belajar API" },
     { "id": 2, "title": "HTTP Praktis" }
   ]
 }</code></pre>
-                <p>Domain <code>api.example.com</code> hanya contoh. Saat praktik, gunakan alamat server yang diberikan pada materi atau lingkungan latihan.</p>
-              </div>
-              <div class="lesson-check"><strong>Inti modul</strong><p>Kenali metode HTTP, alamat endpoint, header dan body request, lalu periksa status serta isi response sebelum menyimpulkan bahwa request berhasil.</p></div>
+                  <h4>Contoh 2 — Membuat data baru (POST)</h4>
+                  <pre><code>POST https://api.example.com/v1/books
+Content-Type: application/json
+
+{
+  "title": "Panduan Postman",
+  "author": "Tim RuangAPI"
+}
+
+HTTP/1.1 201 Created
+{
+  "data": { "id": 3, "title": "Panduan Postman", "author": "Tim RuangAPI" }
+}</code></pre>
+                  <p>Domain <code>api.example.com</code> hanya contoh. Saat praktik, arahkan ke <code>http://localhost:3000</code> atau alamat server latihan yang diberikan.</p>
+                </div>
+              </section>
+              <section class="lesson-block">
+                <h4>6. Langkah praktis di Postman &amp; Collection</h4>
+                <ol>
+                  <li>Buat <strong>Collection</strong> baru (mis. <em>Praktikum RuangAPI</em>) agar semua request tersimpan rapi.</li>
+                  <li>Simpan alamat server di <strong>Environment Variable</strong> seperti <code>{{baseUrl}}</code> supaya mudah berpindah antara server lokal dan staging/production.</li>
+                  <li>Tambahkan query melalui tab <strong>Params</strong> dan body JSON melalui tab <strong>Body → raw → JSON</strong>.</li>
+                  <li>Tekan <strong>Send</strong>, lalu periksa status, waktu respons, tab <strong>Headers</strong>, dan struktur JSON di tab <strong>Body</strong>.</li>
+                </ol>
+                <div class="lesson-tip">
+                  <strong>Kesalahan umum pemula:</strong>
+                  <p>Mengirim body JSON tetapi lupa memilih tipe <code>JSON</code> di Postman (terkirim sebagai <code>text/plain</code>), atau mengetik koma berlebih di akhir properti JSON (<em>trailing comma</em>) sehingga server membalas <code>400 Bad Request</code>.</p>
+                </div>
+              </section>
+              <div class="lesson-check"><strong>Inti modul</strong><p>Pahami peran client–API–server, anatomi URL, perbedaan metode HTTP, serta arti status response; gunakan Collection dan Environment di Postman agar pengujian mudah diulang.</p></div>
+              <section class="module-quiz" data-quiz-module="P09" aria-label="Kuis pemahaman modul P09">
+                <div class="quiz-header">
+                  <div>
+                    <span class="quiz-eyebrow">LATIHAN PEMAHAMAN</span>
+                    <h4>Uji Pemahaman Modul P09</h4>
+                  </div>
+                  <span class="quiz-score-pill" aria-live="polite">Belum dinilai</span>
+                </div>
+                <div class="quiz-list">
+                  <fieldset class="quiz-question" data-answer="c">
+                    <legend>1. Metode HTTP manakah yang paling tepat digunakan saat ingin memperbarui sebagian field (misalnya hanya judul buku) tanpa mengganti seluruh objek?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q1" value="a" /><span>GET</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q1" value="b" /><span>POST</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q1" value="c" /><span>PATCH</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q1" value="d" /><span>DELETE</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="PATCH digunakan untuk memperbarui sebagian field resource, sedangkan PUT mengganti representasi resource secara keseluruhan."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="b">
+                    <legend>2. Pada URL <code>/api/v1/books/12?limit=5</code>, bagian <code>/12</code> dan <code>?limit=5</code> secara berturut-turut disebut...</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q2" value="a" /><span>Header dan Body</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q2" value="b" /><span>Path parameter dan Query parameter</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q2" value="c" /><span>Query parameter dan Path parameter</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q2" value="d" /><span>Protokol dan Host</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="/12 adalah path parameter yang menunjuk resource tertentu, sedangkan ?limit=5 adalah query parameter untuk mengatur hasil."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="a">
+                    <legend>3. Jika request <code>POST</code> berhasil membuat akun baru di server, kode status HTTP yang paling sesuai dikembalikan adalah...</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q3" value="a" /><span>201 Created</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q3" value="b" /><span>204 No Content</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q3" value="c" /><span>400 Bad Request</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P09-q3" value="d" /><span>404 Not Found</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="201 Created menandakan resource baru telah berhasil dibuat oleh server."></p>
+                  </fieldset>
+                </div>
+                <div class="quiz-actions">
+                  <button type="button" class="quiz-check-btn">Periksa jawaban</button>
+                  <button type="button" class="quiz-reset-btn">Ulangi kuis</button>
+                </div>
+              </section>
               <div class="module-actions">
                 <button type="button" class="module-complete-btn" data-module="P09" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P09">Tanya AI tentang modul ini</button>
@@ -202,49 +292,130 @@ HTTP/1.1 200 OK
           <details class="course-card" data-module="P10">
             <summary class="course-summary"><h3>Autentikasi token &amp; hak akses</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
-              <p class="course-lead">Pelajari bagaimana server mengenali pengguna yang sedang masuk dan memastikan pengguna hanya dapat melakukan tindakan yang diizinkan.</p>
+              <p class="course-lead">Pelajari bagaimana server mengenali identitas pengguna lewat token, membedakan penolakan 401 dan 403, serta menerapkan pembatasan hak akses berbasis peran (RBAC) yang aman.</p>
+              <figure class="lesson-figure">
+                <img src="images/modul-p10.jpg" alt="Ilustrasi gerbang autentikasi token Bearer yang membedakan akses berhasil dengan jalur ditolak 401 dan 403" loading="lazy" />
+                <figcaption>Gerbang autentikasi memverifikasi keaslian token terlebih dahulu (401 jika tidak sah), lalu memeriksa hak akses peran (403 jika tidak diizinkan).</figcaption>
+              </figure>
               <section class="lesson-block">
-                <h4>1. Autentikasi berbeda dari otorisasi</h4>
-                <p><strong>Autentikasi</strong> menjawab “siapa pengguna ini?” Biasanya pengguna mengirim kredensial ke endpoint login dan server memverifikasinya. <strong>Otorisasi</strong> menjawab “apa yang boleh dilakukan pengguna ini?” Pemeriksaan izin dilakukan setelah identitas diketahui, misalnya apakah pengguna boleh membaca data tertentu atau mengelola akun.</p>
+                <h4>1. Autentikasi vs Otorisasi</h4>
+                <p>Meski sering tertukar, kedua proses ini terjadi berurutan dan punya tanggung jawab yang berbeda:</p>
+                <div class="lesson-table-wrap">
+                  <table class="lesson-table">
+                    <thead>
+                      <tr><th>Aspek</th><th>Autentikasi (AuthN)</th><th>Otorisasi (AuthZ)</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>Pertanyaan inti</td><td>“Siapa pengguna ini?”</td><td>“Apa yang boleh dilakukan pengguna ini?”</td></tr>
+                      <tr><td>Urutan proses</td><td>Dijalankan pertama kali</td><td>Dijalankan setelah identitas valid</td></tr>
+                      <tr><td>Mekanisme umum</td><td>Username/password, Bearer token, OAuth</td><td>Pemeriksaan role (RBAC) atau kepemilikan data</td></tr>
+                      <tr><td>Status saat gagal</td><td><code>401 Unauthorized</code></td><td><code>403 Forbidden</code></td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </section>
               <section class="lesson-block">
-                <h4>2. Alur Bearer token</h4>
-                <p>Setelah login berhasil, server dapat memberikan access token. Client menyertakan token tersebut pada request berikutnya melalui header <code>Authorization</code>. Server memeriksa token, masa berlaku, serta identitas dan izin yang terkait sebelum memproses permintaan.</p>
+                <h4>2. Alur Bearer token &amp; struktur token</h4>
+                <p>Karena HTTP bersifat <em>stateless</em> (server tidak otomatis mengingat request sebelumnya), client harus menyertakan bukti identitas di setiap request privat melalui header <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+                <p>Pada sistem berbasis token (seperti JWT atau token bertanda tangan HMAC seperti di RuangAPI), token membawa informasi identitas (<code>sub</code>), peran (<code>role</code>), dan waktu kedaluwarsa (<code>exp</code>) yang ditandatangani dengan kunci rahasia server. Jika tanda tangan diubah oleh pihak luar, server langsung menolak token tersebut.</p>
                 <div class="lesson-example">
+                  <h4>Contoh alur login dan akses endpoint terproteksi</h4>
                   <pre><code>POST /api/login
-{ "username": "mahasiswa", "password": "••••••••" }
+Content-Type: application/json
+{ "identifier": "mahasiswa1", "password": "••••••••" }
 
 HTTP/1.1 200 OK
-{ "accessToken": "&lt;token-dari-server&gt;" }
+{ "data": { "username": "mahasiswa1", "role": "mahasiswa", "token": "&lt;token-dari-server&gt;" } }
 
-GET /api/profile
+GET /api/chats
 Authorization: Bearer &lt;token-dari-server&gt;</code></pre>
+                  <p>Untuk sesi berjangka panjang, aplikasi modern memisahkan <strong>Access Token</strong> (umur singkat, mis. 15 menit–24 jam) dan <strong>Refresh Token</strong> (untuk meminta access token baru tanpa login ulang).</p>
                 </div>
-                <p>Gunakan token contoh dari lingkungan latihan. Jangan menaruh token sungguhan di kode publik, tangkapan layar, atau repository.</p>
               </section>
               <section class="lesson-block">
-                <h4>3. Membedakan 401 dan 403</h4>
-                <ul>
-                  <li><strong>401 Unauthorized:</strong> identitas belum dapat dibuktikan, misalnya token tidak dikirim, salah, atau kedaluwarsa. Solusinya biasanya login kembali atau memperbaiki token.</li>
-                  <li><strong>403 Forbidden:</strong> pengguna sudah dikenali, tetapi tidak memiliki izin untuk melakukan tindakan tersebut. Mengganti token tanpa hak yang sesuai tidak menyelesaikan masalah izin.</li>
-                </ul>
-                <p>Contoh: mahasiswa yang belum login mendapat 401 ketika membuka halaman privat; pengguna yang sudah login tetapi bukan admin mendapat 403 ketika mencoba mengelola akun.</p>
+                <h4>3. Membedakan 401 dan 403 secara tepat</h4>
+                <div class="lesson-table-wrap">
+                  <table class="lesson-table">
+                    <thead>
+                      <tr><th>Status</th><th>Penyebab Umum</th><th>Solusi yang Tepat</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><code>401 Unauthorized</code></td><td>Header <code>Authorization</code> kosong, salah format (tanpa kata <code>Bearer</code>), token dimodifikasi, atau sudah kedaluwarsa.</td><td>Login ulang untuk memperoleh token valid atau perbaiki header request.</td></tr>
+                      <tr><td><code>403 Forbidden</code></td><td>Token valid dan identitas dikenal, tetapi peran akun tidak punya izin untuk endpoint/aksi tersebut.</td><td>Gunakan akun dengan hak akses yang sesuai; mengganti token dengan akun ber-role sama tetap menghasilkan 403.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </section>
               <section class="lesson-block">
-                <h4>4. Role dan prinsip hak minimum</h4>
-                <p>Role mengelompokkan izin berdasarkan tugas, seperti <em>mahasiswa</em>, <em>pengajar</em>, atau <em>admin</em>. Berikan setiap role hanya izin yang diperlukan. Server harus tetap memeriksa izin pada setiap endpoint penting; menyembunyikan tombol di tampilan website saja bukan perlindungan.</p>
+                <h4>4. Role-Based Access Control (RBAC) &amp; prinsip hak minimum</h4>
+                <p>Prinsip <em>least privilege</em> berarti setiap peran hanya diberi akses minimal yang dibutuhkan. Contoh matriks hak akses pada RuangAPI:</p>
+                <div class="lesson-table-wrap">
+                  <table class="lesson-table">
+                    <thead>
+                      <tr><th>Fitur / Endpoint</th><th>Tamu (<code>guest</code>)</th><th>Mahasiswa (<code>mahasiswa</code>)</th><th>Admin (<code>admin</code>)</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>Chat materi &amp; simpan progres pribadi</td><td>Diizinkan</td><td>Diizinkan</td><td>Diizinkan</td></tr>
+                      <tr><td>Perintah khusus <code>/server-stats</code></td><td>Ditolak (<code>403</code>)</td><td>Ditolak (<code>403</code>)</td><td>Diizinkan (<code>200</code>)</td></tr>
+                      <tr><td>Mengubah data milik akun lain</td><td>Ditolak</td><td>Ditolak</td><td>Dibatasi kebijakan server</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p>Pemeriksaan izin <strong>wajib dilakukan di sisi server</strong> pada setiap endpoint, karena tombol di frontend dapat dengan mudah dilewati lewat Postman atau DevTools.</p>
               </section>
               <section class="lesson-block">
-                <h4>5. Menguji autentikasi di Postman</h4>
+                <h4>5. Menguji autentikasi di Postman &amp; praktik keamanan</h4>
                 <ol>
-                  <li>Kirim request login dengan akun latihan yang benar dan catat bentuk response.</li>
-                  <li>Gunakan token latihan sebagai Bearer token pada request yang memerlukan login.</li>
-                  <li>Ulangi dengan token kosong atau tidak valid; pastikan server menolak dengan status yang sesuai.</li>
-                  <li>Coba endpoint khusus role menggunakan akun dengan role berbeda dan pastikan batas izinnya berlaku.</li>
-                  <li>Simpan nilai sensitif di environment lokal Postman dan jangan bagikan environment yang berisi token.</li>
+                  <li>Kirim request <code>POST /api/login</code> dan salin nilai <code>data.token</code> ke variabel environment Postman (mis. <code>{{authToken}}</code>).</li>
+                  <li>Pada request terproteksi, buka tab <strong>Authorization → Type: Bearer Token</strong> lalu isi <code>{{authToken}}</code>.</li>
+                  <li>Uji kondisi negatif: hapus token atau ubah satu karakter token untuk memastikan server membalas <code>401</code>.</li>
+                  <li>Uji perintah <code>/server-stats</code> menggunakan token mahasiswa dan bandingkan dengan token admin untuk memverifikasi status <code>403</code> vs <code>200</code>.</li>
                 </ol>
+                <div class="lesson-tip">
+                  <strong>Catatan keamanan penting:</strong>
+                  <p>Jangan pernah menyimpan token, API key, atau <code>service_role</code> key di kode frontend publik, screenshot laporan, atau repository Git. Jika token terlanjur bocor, segera rotasi/ganti secret key server.</p>
+                </div>
               </section>
-              <div class="lesson-check"><strong>Inti modul</strong><p>Autentikasi membuktikan identitas, otorisasi memeriksa izin. Gunakan 401 untuk masalah identitas dan 403 untuk identitas yang tidak memiliki hak.</p></div>
+              <div class="lesson-check"><strong>Inti modul</strong><p>Autentikasi memverifikasi identitas melalui token, otorisasi memeriksa hak peran di server. Kembalikan 401 untuk masalah token/identitas dan 403 untuk akses yang ditolak karena peran tidak mencukupi.</p></div>
+              <section class="module-quiz" data-quiz-module="P10" aria-label="Kuis pemahaman modul P10">
+                <div class="quiz-header">
+                  <div>
+                    <span class="quiz-eyebrow">LATIHAN PEMAHAMAN</span>
+                    <h4>Uji Pemahaman Modul P10</h4>
+                  </div>
+                  <span class="quiz-score-pill" aria-live="polite">Belum dinilai</span>
+                </div>
+                <div class="quiz-list">
+                  <fieldset class="quiz-question" data-answer="b">
+                    <legend>1. Pengguna sudah login dengan token mahasiswa yang valid, lalu mengirim perintah <code>/server-stats</code> yang khusus untuk admin. Status HTTP apa yang seharusnya dikembalikan?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q1" value="a" /><span>401 Unauthorized</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q1" value="b" /><span>403 Forbidden</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q1" value="c" /><span>404 Not Found</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q1" value="d" /><span>200 OK</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Identitas pengguna sudah terbukti melalui token yang valid, tetapi perannya tidak memiliki izin—kondisi ini harus membalas 403 Forbidden."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="c">
+                    <legend>2. Bagaimana penulisan header standar saat mengirim access token ke API?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q2" value="a" /><span>Token: &lt;access_token&gt;</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q2" value="b" /><span>Content-Type: Bearer &lt;access_token&gt;</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q2" value="c" /><span>Authorization: Bearer &lt;access_token&gt;</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q2" value="d" /><span>X-Login-User: &lt;access_token&gt;</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Standar HTTP Bearer authentication memakai header Authorization dengan skema Bearer diikuti spasi dan token."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="d">
+                    <legend>3. Mengapa pemeriksaan hak akses role tidak cukup hanya dengan menyembunyikan tombol di tampilan HTML/frontend?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q3" value="a" /><span>Karena HTML tidak mendukung warna tombol berbeda</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q3" value="b" /><span>Karena browser otomatis menghapus token</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q3" value="c" /><span>Karena CSS memperlambat login</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P10-q3" value="d" /><span>Karena siapa pun tetap bisa menembak endpoint API langsung memakai Postman atau curl</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Client dapat dimodifikasi atau dilewati dengan Postman/curl, sehingga otorisasi wajib ditegakkan di server pada setiap endpoint."></p>
+                  </fieldset>
+                </div>
+                <div class="quiz-actions">
+                  <button type="button" class="quiz-check-btn">Periksa jawaban</button>
+                  <button type="button" class="quiz-reset-btn">Ulangi kuis</button>
+                </div>
+              </section>
               <div class="module-actions">
                 <button type="button" class="module-complete-btn" data-module="P10" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P10">Tanya AI tentang modul ini</button>
@@ -255,43 +426,129 @@ Authorization: Bearer &lt;token-dari-server&gt;</code></pre>
           <details class="course-card" data-module="P11">
             <summary class="course-summary"><h3>Paginasi, filter &amp; versi API</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
-              <p class="course-lead">Daftar yang besar sebaiknya dikirim bertahap dan dapat dicari. Paginasi, filter, pengurutan, serta versi API membuat penggunaan data lebih efisien dan terprediksi.</p>
+              <p class="course-lead">Mengirim puluhan ribu baris dalam satu response membuat aplikasi lambat dan boros bandwidth. Paginasi, filter, sorting, dan versioning menjaga performa sekaligus kompatibilitas jangka panjang.</p>
+              <figure class="lesson-figure">
+                <img src="images/modul-p11.jpg" alt="Ilustrasi data disaring melalui corong filter, diurutkan, dan dipecah menjadi halaman 1, 2, 3 dengan label versi v1 dan v2" loading="lazy" />
+                <figcaption>Pipeline daftar API: data disaring (filter), diurutkan (sort), dibagi per halaman (limit/offset atau cursor), lalu disajikan lewat kontrak versi yang stabil.</figcaption>
+              </figure>
               <section class="lesson-block">
-                <h4>1. Paginasi limit dan offset</h4>
-                <p><code>limit</code> menentukan jumlah maksimum data yang dikirim, sedangkan <code>offset</code> menentukan posisi awal. Misalnya <code>limit=10&amp;offset=0</code> mengambil sepuluh data pertama; <code>offset=10</code> mengambil kelompok berikutnya. Server dapat menyertakan total data atau penanda apakah masih ada halaman lanjutan.</p>
-              </section>
-              <section class="lesson-block">
-                <h4>2. Kapan menggunakan cursor</h4>
-                <p>Paginasi berbasis nomor mudah dipahami, tetapi perubahan data saat pengguna berpindah halaman dapat menyebabkan hasil terlewat atau muncul dua kali. Cursor menggunakan penanda dari hasil terakhir untuk mengambil data selanjutnya. Cara ini sering lebih stabil untuk daftar yang terus berubah, tetapi client harus meneruskan cursor yang diberikan server.</p>
-              </section>
-              <section class="lesson-block">
-                <h4>3. Filter dan pengurutan</h4>
-                <p>Filter membatasi hasil berdasarkan kriteria, seperti kategori atau kata kunci. Pengurutan menentukan urutan data, misalnya judul menaik atau waktu terbaru. Nama parameter, pilihan nilai, dan arah pengurutan sebaiknya terdokumentasi dan divalidasi server.</p>
-              </section>
-              <div class="lesson-example">
-                <h4>Contoh URL dan response paginasi</h4>
-                <pre><code>GET /api/v1/books?limit=10&amp;offset=0&amp;category=api&amp;sort=title&amp;order=asc
+                <h4>1. Menghitung paginasi limit &amp; offset</h4>
+                <p><code>limit</code> membatasi jumlah maksimum item dalam satu halaman, sedangkan <code>offset</code> menentukan berapa banyak item awal yang dilewati. Jika antarmuka memakai nomor halaman (<code>page</code>), rumusnya adalah:</p>
+                <div class="lesson-example">
+                  <pre><code>offset = (page - 1) * limit
 
+• Halaman 1 (limit=10) → ?limit=10&amp;offset=0   (item 1–10)
+• Halaman 2 (limit=10) → ?limit=10&amp;offset=10  (item 11–20)
+• Halaman 3 (limit=10) → ?limit=10&amp;offset=20  (item 21–30)</code></pre>
+                </div>
+                <p>Server sebaiknya menetapkan batas maksimal <code>limit</code> (misalnya di RuangAPI <code>GET /api/chats</code> membatasi <code>limit</code> 1–50) agar client tidak bisa meminta 1 juta baris sekaligus.</p>
+              </section>
+              <section class="lesson-block">
+                <h4>2. Perbandingan Offset Pagination vs Cursor Pagination</h4>
+                <div class="lesson-table-wrap">
+                  <table class="lesson-table">
+                    <thead>
+                      <tr><th>Kriteria</th><th>Offset Pagination (<code>limit</code> &amp; <code>offset</code>)</th><th>Cursor Pagination (<code>cursor</code> &amp; <code>limit</code>)</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>Cara kerja</td><td>Melewati sejumlah N baris pertama</td><td>Mengambil data setelah penanda (ID/timestamp) item terakhir</td></tr>
+                      <tr><td>Lompat ke halaman acak</td><td>Mudah (mis. langsung halaman 5)</td><td>Tidak langsung; cocok untuk tombol Next / Infinite Scroll</td></tr>
+                      <tr><td>Stabilitas data real-time</td><td>Rentan duplikat/terlewat jika ada data baru masuk saat pindah halaman</td><td>Sangat stabil karena posisi berpijak pada item terakhir</td></tr>
+                      <tr><td>Performa pada data jutaan</td><td>Melambat saat <code>offset</code> sangat besar</td><td>Tetap cepat karena memakai indeks cursor</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+              <section class="lesson-block">
+                <h4>3. Menggabungkan filter, pencarian, dan sorting</h4>
+                <p>Filter menyaring hasil menurut kriteria (mis. <code>category=api</code>), pencarian memakai kata kunci (<code>q=token</code>), dan sorting menentukan urutan (<code>sort=title&amp;order=asc</code>). Selalu terapkan <strong>filter dulu sebelum paginasi</strong> agar metadata <code>total</code> akurat.</p>
+                <div class="lesson-example">
+                  <h4>Contoh URL kombinasi &amp; metadata response</h4>
+                  <pre><code>GET /api/v1/books?category=api&amp;q=token&amp;sort=title&amp;order=asc&amp;limit=10&amp;offset=0
+
+HTTP/1.1 200 OK
 {
-  "data": [{ "id": 1, "title": "Belajar API" }],
+  "data": [
+    { "id": 4, "title": "Autentikasi Token", "category": "api" }
+  ],
   "pagination": {
     "limit": 10,
     "offset": 0,
-    "total": 27,
-    "nextOffset": 10
+    "total": 1,
+    "hasNext": false
   }
 }</code></pre>
-                <p>Validasi nilai seperti <code>limit</code> yang negatif, pengurutan yang tidak dikenal, atau filter dengan format yang salah. Berikan pesan kesalahan yang membantu dan jangan diam-diam mengembalikan hasil yang membingungkan.</p>
-              </div>
-              <section class="lesson-block">
-                <h4>4. Mengelola versi endpoint</h4>
-                <p>Versi, misalnya <code>/api/v1/books</code>, membantu server mengembangkan kontrak tanpa langsung merusak client lama. Perubahan yang menambah field opsional biasanya lebih mudah kompatibel daripada menghapus atau mengganti nama field yang sudah digunakan. Rencanakan pemberitahuan dan masa transisi sebelum menghentikan versi lama.</p>
+                  <h4>Contoh penolakan parameter tidak valid</h4>
+                  <pre><code>GET /api/chats?limit=-5
+HTTP/1.1 400 Bad Request
+{
+  "status": 400,
+  "error": "VALIDATION_ERROR",
+  "message": "Parameter limit harus bernilai 1–50."
+}</code></pre>
+                </div>
               </section>
               <section class="lesson-block">
-                <h4>5. Pemeriksaan di Postman</h4>
-                <p>Uji halaman pertama, halaman lanjutan, halaman terakhir, hasil kosong, filter yang cocok dan tidak cocok, serta parameter tidak valid. Pastikan hasil tidak berulang, urutan konsisten, dan metadata sesuai isi data.</p>
+                <h4>4. Strategi versi API (API Versioning)</h4>
+                <p>Ketika kontrak API berubah, client lama (misalnya aplikasi mobile yang belum diperbarui pengguna) bisa rusak jika bentuk JSON langsung diubah. Oleh karena itu, endpoint diberi versi seperti <code>/api/v1/books</code>.</p>
+                <ul>
+                  <li><strong>Perubahan Non-Breaking (aman di versi yang sama):</strong> menambah field opsional baru di response atau menambah parameter query opsional.</li>
+                  <li><strong>Perubahan Breaking (butuh versi baru, mis. <code>v2</code>):</strong> menghapus field, mengganti nama field, mengubah tipe data (string ke integer), atau mewajibkan field baru pada request.</li>
+                  <li><strong>Masa Deprecation:</strong> beri pengumuman dan tenggat transisi sebelum mematikan <code>v1</code>.</li>
+                </ul>
               </section>
-              <div class="lesson-check"><strong>Inti modul</strong><p>Batasi data dengan paginasi, buat filter dan sorting yang tervalidasi, serta pertahankan kontrak versi lama saat API berkembang.</p></div>
+              <section class="lesson-block">
+                <h4>5. Checklist pengujian paginasi &amp; filter di Postman</h4>
+                <ol>
+                  <li>Uji halaman pertama (<code>offset=0</code>), halaman tengah, dan halaman terakhir (<code>hasNext: false</code>).</li>
+                  <li>Uji batas ekstrem: <code>limit=1</code>, <code>limit=50</code>, <code>limit=0</code>, <code>limit=-1</code>, dan <code>offset=9999</code> (hasil kosong <code>[]</code>, bukan error 500).</li>
+                  <li>Uji filter dengan nilai yang tidak ada dan pastikan urutan sorting konsisten saat berpindah halaman.</li>
+                </ol>
+                <div class="lesson-tip">
+                  <strong>Tips praktikum:</strong>
+                  <p>Selalu tentukan urutan default (misalnya <code>ORDER BY created_at ASC, id ASC</code>) di query SQL walaupun client tidak mengirim parameter <code>sort</code>, agar urutan halaman selalu deterministik dan tidak acak.</p>
+                </div>
+              </section>
+              <div class="lesson-check"><strong>Inti modul</strong><p>Gunakan limit/offset atau cursor sesuai karakteristik data, validasi seluruh parameter query di server, terapkan urutan deterministik, dan pisahkan perubahan breaking ke versi API baru.</p></div>
+              <section class="module-quiz" data-quiz-module="P11" aria-label="Kuis pemahaman modul P11">
+                <div class="quiz-header">
+                  <div>
+                    <span class="quiz-eyebrow">LATIHAN PEMAHAMAN</span>
+                    <h4>Uji Pemahaman Modul P11</h4>
+                  </div>
+                  <span class="quiz-score-pill" aria-live="polite">Belum dinilai</span>
+                </div>
+                <div class="quiz-list">
+                  <fieldset class="quiz-question" data-answer="c">
+                    <legend>1. Jika tiap halaman menampilkan <code>limit=10</code> data, parameter untuk mengambil halaman ke-3 pada paginasi berbasis offset adalah...</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q1" value="a" /><span>?limit=10&amp;offset=3</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q1" value="b" /><span>?limit=10&amp;offset=10</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q1" value="c" /><span>?limit=10&amp;offset=20</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q1" value="d" /><span>?limit=10&amp;offset=30</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Rumus offset = (page - 1) * limit. Untuk halaman 3 dengan limit 10: (3 - 1) * 10 = 20."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="a">
+                    <legend>2. Jenis paginasi mana yang lebih stabil untuk feed komentar atau timeline yang datanya terus bertambah setiap detik?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q2" value="a" /><span>Cursor pagination</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q2" value="b" /><span>Offset pagination tanpa sorting</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q2" value="c" /><span>Mengirim seluruh tabel tanpa paginasi</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q2" value="d" /><span>Menghapus parameter limit</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Cursor pagination mengambil data relatif terhadap penanda item terakhir, sehingga tidak mudah bergeser atau duplikat saat data baru masuk."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="b">
+                    <legend>3. Perubahan berikut ini manakah yang tergolong <em>breaking change</em> sehingga sebaiknya dirilis pada versi API baru (<code>/v2</code>)?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q3" value="a" /><span>Menambahkan satu field opsional baru pada response JSON</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q3" value="b" /><span>Mengganti nama field <code>title</code> menjadi <code>bookTitle</code> di response</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q3" value="c" /><span>Menambahkan endpoint baru yang belum pernah ada</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P11-q3" value="d" /><span>Memperbaiki bug penulisan pesan error internal</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Mengganti nama atau menghapus field yang sudah dipakai client lama akan membuat kode client gagal membaca data (breaking change)."></p>
+                  </fieldset>
+                </div>
+                <div class="quiz-actions">
+                  <button type="button" class="quiz-check-btn">Periksa jawaban</button>
+                  <button type="button" class="quiz-reset-btn">Ulangi kuis</button>
+                </div>
+              </section>
               <div class="module-actions">
                 <button type="button" class="module-complete-btn" data-module="P11" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P11">Tanya AI tentang modul ini</button>
@@ -302,54 +559,147 @@ Authorization: Bearer &lt;token-dari-server&gt;</code></pre>
           <details class="course-card" data-module="P12">
             <summary class="course-summary"><h3>OpenAPI &amp; integrasi data</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
-              <p class="course-lead">OpenAPI mendokumentasikan kontrak HTTP API dalam format yang dapat dibaca manusia maupun alat. Kontrak yang jelas membantu frontend dan backend bekerja dengan bentuk data yang sama.</p>
+              <p class="course-lead">OpenAPI menjadi kontrak resmi antara tim backend dan frontend agar kedua sisi memahami endpoint, skema JSON, autentikasi, serta penanganan status CRUD secara seragam.</p>
+              <figure class="lesson-figure">
+                <img src="images/modul-p12.jpg" alt="Ilustrasi kontrak OpenAPI di tengah yang menghubungkan browser frontend dengan server backend dan database melalui operasi POST, GET, PUT, dan DELETE" loading="lazy" />
+                <figcaption>Kontrak OpenAPI berperan sebagai perjanjian bersama yang menghubungkan antarmuka frontend dengan operasi CRUD pada backend dan database.</figcaption>
+              </figure>
               <section class="lesson-block">
-                <h4>1. Bagian penting dokumen OpenAPI</h4>
+                <h4>1. Anatomi dokumen OpenAPI 3.0</h4>
                 <ul>
-                  <li><code>paths</code> mencatat endpoint dan metode yang tersedia.</li>
-                  <li><code>parameters</code> menjelaskan parameter path, query, dan header.</li>
-                  <li><code>requestBody</code> mendeskripsikan format data yang dikirim.</li>
-                  <li><code>responses</code> mencatat status dan schema response yang mungkin dikembalikan.</li>
-                  <li><code>components/schemas</code> menyimpan bentuk data yang digunakan kembali.</li>
+                  <li><code>openapi &amp; info</code> — versi spesifikasi (mis. <code>3.0.3</code>), judul, dan versi API.</li>
+                  <li><code>paths</code> — daftar seluruh endpoint beserta metode HTTP yang didukung.</li>
+                  <li><code>parameters</code> — definisi parameter path, query, dan header beserta tipe datanya.</li>
+                  <li><code>requestBody</code> — bentuk JSON yang harus dikirim client pada <code>POST</code>, <code>PUT</code>, atau <code>PATCH</code>.</li>
+                  <li><code>responses</code> — status sukses dan error (<code>200</code>, <code>201</code>, <code>400</code>, <code>401</code>) yang mungkin dikembalikan.</li>
+                  <li><code>components/schemas &amp; securitySchemes</code> — model data yang dipakai ulang dan aturan Bearer token.</li>
                 </ul>
-                <p>Periksa pula informasi autentikasi, field wajib, tipe data, nilai yang diperbolehkan, serta contoh response error. Dokumentasi menjadi acuan sebelum client membuat request.</p>
               </section>
               <div class="lesson-example">
-                <h4>Contoh potongan kontrak</h4>
-                <pre><code>paths:
+                <h4>2. Contoh kontrak OpenAPI lengkap (YAML)</h4>
+                <pre><code>openapi: 3.0.3
+info:
+  title: Katalog Buku API
+  version: 1.0.0
+paths:
   /books:
     get:
       summary: Mengambil daftar buku
       parameters:
         - name: limit
           in: query
-          schema:
-            type: integer
-            minimum: 1
+          schema: { type: integer, minimum: 1, maximum: 50 }
       responses:
         "200":
-          description: Daftar buku berhasil diambil</code></pre>
-                <p>Contoh ini hanya menunjukkan bentuk dasar. Dokumen lengkap juga mendefinisikan schema data dan response lain seperti 400 atau 401.</p>
+          description: Berhasil mengambil daftar buku
+    post:
+      summary: Menambah buku baru
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewBook"
+      responses:
+        "201": { description: Buku berhasil dibuat }
+        "400": { description: Input tidak valid }
+components:
+  schemas:
+    NewBook:
+      type: object
+      required: [title, author]
+      properties:
+        title: { type: string, minLength: 2 }
+        author: { type: string }</code></pre>
+                <p>Dokumen seperti ini dapat langsung diimpor ke Postman atau Swagger UI untuk menghasilkan koleksi request dan dokumentasi interaktif otomatis.</p>
               </div>
               <section class="lesson-block">
-                <h4>2. Memahami operasi CRUD</h4>
-                <ul>
-                  <li><strong>Create:</strong> POST membuat data baru dan umumnya membalas 201 beserta data yang dibuat.</li>
-                  <li><strong>Read:</strong> GET membaca satu data atau daftar data dan umumnya membalas 200.</li>
-                  <li><strong>Update:</strong> PUT mengganti data; PATCH memperbarui sebagian field.</li>
-                  <li><strong>Delete:</strong> DELETE menghapus data dan dapat membalas 204 tanpa body.</li>
-                </ul>
-                <p>Perhatikan response error dan aturan konflik. Jika dua pengguna mengubah data yang sama, server perlu memiliki aturan yang konsisten untuk menentukan perubahan yang diterima.</p>
+                <h4>3. Pemetaan operasi CRUD &amp; perbedaan PUT vs PATCH</h4>
+                <div class="lesson-table-wrap">
+                  <table class="lesson-table">
+                    <thead>
+                      <tr><th>Operasi CRUD</th><th>HTTP Method</th><th>Contoh Endpoint</th><th>Status Sukses Umum</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>Create</strong> (Buat)</td><td><code>POST</code></td><td><code>/api/books</code></td><td><code>201 Created</code></td></tr>
+                      <tr><td><strong>Read</strong> (Baca)</td><td><code>GET</code></td><td><code>/api/books</code> atau <code>/api/books/1</code></td><td><code>200 OK</code></td></tr>
+                      <tr><td><strong>Update Penuh</strong></td><td><code>PUT</code></td><td><code>/api/books/1</code></td><td><code>200 OK</code> / <code>204 No Content</code></td></tr>
+                      <tr><td><strong>Update Sebagian</strong></td><td><code>PATCH</code></td><td><code>/api/books/1</code></td><td><code>200 OK</code></td></tr>
+                      <tr><td><strong>Delete</strong> (Hapus)</td><td><code>DELETE</code></td><td><code>/api/books/1</code></td><td><code>204 No Content</code> / <code>200 OK</code></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p>Perhatikan perbedaan <strong>PUT</strong> (mengirim seluruh field objek; field yang tidak dikirim bisa dianggap kosong/terganti) dengan <strong>PATCH</strong> (hanya mengirim field yang berubah).</p>
               </section>
               <section class="lesson-block">
-                <h4>3. Menghubungkan frontend dengan API</h4>
-                <p>Frontend mengirim request ke endpoint yang sesuai, menampilkan data saat berhasil, dan menyampaikan status yang mudah dipahami saat terjadi kegagalan. Bedakan keadaan memuat, berhasil dengan data kosong, berhasil dengan data, dan gagal. Jangan menganggap response selalu berisi JSON jika statusnya mungkin 204.</p>
+                <h4>4. Menghubungkan frontend dengan API (4 State UI)</h4>
+                <p>Saat mengintegrasikan frontend dengan JavaScript <code>fetch()</code>, tampilan harus selalu menangani 4 kondisi secara jelas:</p>
+                <ol>
+                  <li><strong>Loading:</strong> tampilkan indikator proses dan nonaktifkan tombol kirim agar tidak terjadi klik ganda.</li>
+                  <li><strong>Success (Data Ada):</strong> render data sesuai nama field di kontrak.</li>
+                  <li><strong>Success (Data Kosong):</strong> tampilkan pesan ramah seperti <em>“Belum ada riwayat chat”</em>, bukan layar blank.</li>
+                  <li><strong>Error / Status Non-2xx:</strong> ingat bahwa <code>fetch()</code> tidak otomatis melempar error pada HTTP 400/401/500—periksa <code>response.ok</code> dan baca pesan error JSON dengan aman (jangan langsung memanggil <code>response.json()</code> jika statusnya <code>204</code> atau kosong).</li>
+                </ol>
+                <div class="lesson-example">
+                  <h4>Pola aman memanggil API di frontend</h4>
+                  <pre><code>const res = await fetch('/api/progress', {
+  method: 'PUT',
+  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+  body: JSON.stringify({ moduleId: 'P12', completed: true })
+});
+const text = await res.text();
+const payload = text ? JSON.parse(text) : {};
+if (!res.ok) throw new Error(payload.message || `HTTP ${res.status}`);</code></pre>
+                </div>
               </section>
               <section class="lesson-block">
-                <h4>4. Menjaga kontrak tetap sinkron</h4>
-                <p>Bandingkan dokumentasi dengan response nyata dari server. Pastikan nama field dan tipe datanya sama. Setelah endpoint berubah, perbarui contoh, schema, dan client yang bergantung padanya. Validasi input di server tetap diperlukan walaupun form frontend sudah melakukan validasi.</p>
+                <h4>5. Validasi ganda &amp; sinkronisasi kontrak</h4>
+                <p>Validasi di form HTML (seperti <code>required</code> atau <code>minlength="8"</code>) berguna untuk kenyamanan pengguna, tetapi <strong>validasi ulang di backend mutlak wajib</strong> karena request bisa dikirim langsung tanpa browser. Setiap kali backend mengubah nama properti atau status error, perbarui kontrak OpenAPI dan client pada saat yang sama.</p>
+                <div class="lesson-tip">
+                  <strong>Kesalahan integrasi yang sering terjadi:</strong>
+                  <p>Frontend langsung memanggil <code>await response.json()</code> pada response <code>204 No Content</code> atau halaman error HTML, sehingga memicu error JavaScript <code>Unexpected end of JSON input</code>.</p>
+                </div>
               </section>
-              <div class="lesson-check"><strong>Inti modul</strong><p>Gunakan OpenAPI sebagai kontrak bersama: baca endpoint, parameter, schema, autentikasi, dan status response sebelum mengintegrasikan fitur.</p></div>
+              <div class="lesson-check"><strong>Inti modul</strong><p>Jadikan OpenAPI kontrak bersama untuk endpoint, skema request/response, dan autentikasi. Tangani seluruh state UI dan status HTTP (termasuk 204 tanpa body) dengan aman di frontend.</p></div>
+              <section class="module-quiz" data-quiz-module="P12" aria-label="Kuis pemahaman modul P12">
+                <div class="quiz-header">
+                  <div>
+                    <span class="quiz-eyebrow">LATIHAN PEMAHAMAN</span>
+                    <h4>Uji Pemahaman Modul P12</h4>
+                  </div>
+                  <span class="quiz-score-pill" aria-live="polite">Belum dinilai</span>
+                </div>
+                <div class="quiz-list">
+                  <fieldset class="quiz-question" data-answer="c">
+                    <legend>1. Bagian dokumen OpenAPI manakah yang menyimpan definisi model/bentuk objek data agar dapat dipakai ulang dengan <code>$ref</code>?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q1" value="a" /><span>info</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q1" value="b" /><span>servers</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q1" value="c" /><span>components/schemas</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q1" value="d" /><span>parameters</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="components/schemas menyimpan skema data yang dapat dirujuk ulang oleh banyak endpoint melalui $ref."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="b">
+                    <legend>2. Apa yang terjadi pada JavaScript <code>fetch()</code> jika server membalas status <code>204 No Content</code> dan kode frontend langsung memanggil <code>await response.json()</code>?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q2" value="a" /><span>Otomatis mengembalikan array kosong tanpa error</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q2" value="b" /><span>Gagal parsing JSON karena body response 204 kosong</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q2" value="c" /><span>Mengirim ulang request ke server</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q2" value="d" /><span>Mengubah status 204 menjadi 404</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Response 204 tidak memiliki body, sehingga memanggil response.json() secara langsung akan gagal saat mem-parsing string kosong."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="a">
+                    <legend>3. Mengapa backend tetap harus memvalidasi input meskipun form HTML di frontend sudah memiliki atribut <code>required</code> dan <code>minlength</code>?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q3" value="a" /><span>Karena request API bisa dikirim langsung lewat Postman atau curl tanpa melewati form HTML</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q3" value="b" /><span>Karena browser tidak pernah memeriksa atribut required</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q3" value="c" /><span>Karena validasi backend mempercepat loading CSS</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P12-q3" value="d" /><span>Karena OpenAPI melarang validasi di frontend</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Validasi frontend hanya membantu pengalaman pengguna dan mudah dilewati; backend adalah gerbang keamanan data yang sebenarnya."></p>
+                  </fieldset>
+                </div>
+                <div class="quiz-actions">
+                  <button type="button" class="quiz-check-btn">Periksa jawaban</button>
+                  <button type="button" class="quiz-reset-btn">Ulangi kuis</button>
+                </div>
+              </section>
               <div class="module-actions">
                 <button type="button" class="module-complete-btn" data-module="P12" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P12">Tanya AI tentang modul ini</button>
@@ -360,47 +710,112 @@ Authorization: Bearer &lt;token-dari-server&gt;</code></pre>
           <details class="course-card" data-module="P13">
             <summary class="course-summary"><h3>Testing &amp; inspeksi API</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
-              <p class="course-lead">Pengujian memastikan API merespons sesuai kontrak pada kondisi berhasil maupun gagal. Collection dan pemeriksaan otomatis membantu mengulang pengujian setelah perubahan.</p>
+              <p class="course-lead">Pengujian sistematis memastikan endpoint bekerja sesuai kontrak pada skenario sukses maupun gagal, serta menjaga fitur lama tidak rusak setelah ada perubahan kode (regresi).</p>
+              <figure class="lesson-figure">
+                <img src="images/modul-p13.jpg" alt="Ilustrasi panel checklist pengujian API dengan centang hijau, kaca pembesar memeriksa response JSON, dan panah siklus regresi" loading="lazy" />
+                <figcaption>Inspeksi response dan assertion otomatis memverifikasi status, header, isi JSON, serta memudahkan uji regresi berulang.</figcaption>
+              </figure>
               <section class="lesson-block">
-                <h4>1. Susun kasus uji dari kontrak</h4>
-                <p>Untuk setiap endpoint, catat metode, input valid, response yang diharapkan, dan kondisi gagal yang perlu diperiksa. Mulai dari alur utama, lalu tambahkan batasan data dan izin akses. Satu kasus uji sebaiknya memiliki tujuan yang jelas sehingga kegagalan mudah ditelusuri.</p>
+                <h4>1. Menyusun matriks kasus uji (Test Case Matrix)</h4>
+                <p>Satu kasus uji yang baik menguji satu kondisi spesifik agar penyebab kegagalan langsung terlihat. Contoh matriks uji untuk endpoint <code>POST /api/login</code> dan <code>POST /api/chat</code>:</p>
+                <div class="lesson-table-wrap">
+                  <table class="lesson-table">
+                    <thead>
+                      <tr><th>ID Uji</th><th>Skenario</th><th>Input / Header</th><th>Ekspektasi Status &amp; Isi</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><code>TC-01</code></td><td>Login akun valid</td><td><code>username</code> &amp; <code>password</code> benar</td><td><code>200 OK</code>, ada <code>data.token</code></td></tr>
+                      <tr><td><code>TC-02</code></td><td>Login password salah</td><td><code>password</code> keliru</td><td><code>401 Unauthorized</code>, ada pesan error</td></tr>
+                      <tr><td><code>TC-03</code></td><td>Kirim chat dengan token</td><td><code>Bearer {{token}}</code>, pesan <code>/help</code></td><td><code>200 OK</code>, ada field <code>reply</code></td></tr>
+                      <tr><td><code>TC-04</code></td><td>Kirim chat tanpa token</td><td>Tanpa header <code>Authorization</code></td><td><code>401 Unauthorized</code></td></tr>
+                      <tr><td><code>TC-05</code></td><td>Mahasiswa akses perintah admin</td><td><code>Bearer {{studentToken}}</code>, <code>/server-stats</code></td><td><code>403 Forbidden</code></td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </section>
               <section class="lesson-block">
-                <h4>2. Uji status sukses dan error</h4>
-                <ul>
-                  <li><strong>200/201:</strong> status sesuai dan body berisi data dengan bentuk yang benar.</li>
-                  <li><strong>400:</strong> input tidak valid menghasilkan pesan kesalahan yang jelas.</li>
-                  <li><strong>401/403:</strong> akses tanpa identitas atau tanpa izin ditolak dengan tepat.</li>
-                  <li><strong>404:</strong> resource yang tidak tersedia tidak disamarkan sebagai data sukses.</li>
-                  <li><strong>500:</strong> kegagalan server tidak membocorkan detail internal kepada client.</li>
-                </ul>
-                <p>Uji hanya pada akun dan lingkungan latihan yang memang disediakan untuk praktikum.</p>
-              </section>
-              <section class="lesson-block">
-                <h4>3. Buat collection dan assertion</h4>
-                <p>Kelompokkan request berdasarkan fitur, simpan nilai yang dapat dipakai ulang sebagai environment variable, lalu tambahkan pemeriksaan otomatis. Assertion dapat memeriksa status, tipe konten, field wajib, dan aturan sederhana pada data.</p>
+                <h4>2. Membuat Collection, Environment, dan Assertion di Postman</h4>
+                <p>Di Postman, kamu bisa mengotomatiskan verifikasi melalui tab <strong>Tests</strong> (atau <strong>Scripts → Post-response</strong>) dan menyimpan token otomatis dari response login:</p>
                 <div class="lesson-example">
-                  <pre><code>// Contoh pemeriksaan di tab Tests Postman
-pm.test("status berhasil", () => {
+                  <h4>Contoh script Post-response untuk login &amp; cek kontrak</h4>
+                  <pre><code>// 1. Cek status &amp; kecepatan respons
+pm.test("Login berhasil (200 OK)", () =&gt; {
   pm.response.to.have.status(200);
 });
 
-pm.test("response memiliki daftar data", () => {
+pm.test("Waktu respons di bawah 1000 ms", () =&gt; {
+  pm.expect(pm.response.responseTime).to.be.below(1000);
+});
+
+// 2. Cek tipe konten JSON &amp; struktur data
+pm.test("Response JSON memiliki token", () =&gt; {
+  pm.response.to.have.header("Content-Type");
   const body = pm.response.json();
-  pm.expect(body).to.have.property("data");
-  pm.expect(body.data).to.be.an("array");
+  pm.expect(body).to.have.nested.property("data.token");
+  pm.environment.set("authToken", body.data.token);
 });</code></pre>
                 </div>
               </section>
               <section class="lesson-block">
-                <h4>4. Inspeksi response dan regresi</h4>
-                <p>Saat uji gagal, periksa request yang benar-benar dikirim, status, header, response body, dan waktu respons. Setelah memperbaiki masalah, jalankan kembali kasus terkait serta tes fitur lain yang mungkin terdampak. Pengujian ulang tersebut disebut regresi.</p>
+                <h4>3. Inspeksi saat tes gagal dengan Postman Console</h4>
+                <p>Jangan hanya melihat pesan error di UI frontend. Buka <strong>Postman Console</strong> (<code>Ctrl+Alt+C</code>) atau tab <strong>Network</strong> di DevTools browser untuk memeriksa:</p>
+                <ul>
+                  <li><strong>Request aktual:</strong> apakah URL, metode HTTP, header <code>Content-Type</code>, dan body JSON benar-benar terkirim sesuai kontrak?</li>
+                  <li><strong>Response aktual:</strong> cek status kode, header balasan, waktu respons, serta body JSON mentah.</li>
+                </ul>
               </section>
               <section class="lesson-block">
-                <h4>5. Pengujian terkontrol dan laporan</h4>
-                <p>Fault injection berarti mensimulasikan kondisi gagal untuk memeriksa penanganan error. Lakukan hanya pada mock server atau lingkungan uji yang diizinkan, bukan layanan pihak lain. Catat skenario, hasil yang diharapkan, hasil aktual, dan bukti yang tidak memuat kredensial agar perbaikan dapat ditinjau.</p>
+                <h4>4. Uji regresi &amp; Collection Runner</h4>
+                <p><strong>Uji regresi</strong> adalah menjalankan kembali seluruh rangkaian tes setelah memperbaiki bug atau menambah fitur baru, untuk memastikan perubahan tersebut tidak merusak bagian lain. Gunakan <strong>Collection Runner</strong> di Postman atau skrip otomatis seperti <code>npm run test:api</code> di RuangAPI agar puluhan kasus uji dapat berjalan dalam hitungan detik.</p>
               </section>
-              <div class="lesson-check"><strong>Inti modul</strong><p>Uji response dan kontraknya, cakup jalur sukses serta gagal, lalu jalankan kembali collection setelah perubahan untuk menemukan regresi.</p></div>
+              <section class="lesson-block">
+                <h4>5. Pengujian terkontrol (Fault Injection) &amp; etika uji</h4>
+                <p><em>Fault injection</em> berarti sengaja memicu skenario gagal (misalnya token rusak, payload besar, atau server database dimatikan di lingkungan uji) untuk membuktikan penanganan error tetap rapi dan tidak membocorkan informasi sensitif. <strong>Selalu lakukan pengujian hanya pada server lokal atau lingkungan praktikum yang diizinkan</strong>, bukan ke API publik milik pihak lain.</p>
+                <div class="lesson-tip">
+                  <strong>Tips praktikum:</strong>
+                  <p>Simpan akun uji khusus testing di environment lokal dan jangan pernah menguji fitur hapus/reset pada database produksi yang berisi data asli pengguna.</p>
+                </div>
+              </section>
+              <div class="lesson-check"><strong>Inti modul</strong><p>Susun kasus uji positif dan negatif dari kontrak, otomatiskan assertion di Postman atau test runner, periksa request/response mentah saat gagal, dan jalankan uji regresi setiap kali kode berubah.</p></div>
+              <section class="module-quiz" data-quiz-module="P13" aria-label="Kuis pemahaman modul P13">
+                <div class="quiz-header">
+                  <div>
+                    <span class="quiz-eyebrow">LATIHAN PEMAHAMAN</span>
+                    <h4>Uji Pemahaman Modul P13</h4>
+                  </div>
+                  <span class="quiz-score-pill" aria-live="polite">Belum dinilai</span>
+                </div>
+                <div class="quiz-list">
+                  <fieldset class="quiz-question" data-answer="b">
+                    <legend>1. Apa tujuan utama menjalankan <em>uji regresi</em> setelah memperbaiki suatu bug pada API?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q1" value="a" /><span>Menghapus seluruh data di database agar bersih</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q1" value="b" /><span>Memastikan perbaikan tidak merusak fitur lain yang sebelumnya sudah berjalan baik</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q1" value="c" /><span>Mengubah seluruh kode status 200 menjadi 201</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q1" value="d" /><span>Menonaktifkan autentikasi agar lebih cepat</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Uji regresi mengulang kasus uji yang sudah ada setelah perubahan kode untuk memastikan tidak muncul kerusakan baru."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="c">
+                    <legend>2. Perintah Postman manakah yang dipakai dalam tab Scripts/Tests untuk menyimpan token ke environment variable?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q2" value="a" /><span><code>pm.response.saveToken("authToken", token)</code></span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q2" value="b" /><span><code>pm.request.headers.set("authToken", token)</code></span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q2" value="c" /><span><code>pm.environment.set("authToken", body.data.token)</code></span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q2" value="d" /><span><code>pm.expect.set("authToken")</code></span></label>
+                    <p class="quiz-feedback hidden" data-explanation="pm.environment.set(key, value) menyimpan nilai dari response ke environment variable aktif di Postman agar bisa dipakai request berikutnya."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="a">
+                    <legend>3. Di mana sebaiknya dilakukan uji simulasi kegagalan (<em>fault injection</em>) dan pengujian beban/negatif?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q3" value="a" /><span>Di server lokal, mock server, atau lingkungan latihan yang diizinkan</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q3" value="b" /><span>Di website produksi milik pihak ketiga tanpa izin</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q3" value="c" /><span>Hanya di komentar kode HTML</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P13-q3" value="d" /><span>Langsung di database produksi saat jam sibuk</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Pengujian fault injection hanya boleh dilakukan pada lingkungan lokal, mock, atau lingkungan uji yang memang diizinkan."></p>
+                  </fieldset>
+                </div>
+                <div class="quiz-actions">
+                  <button type="button" class="quiz-check-btn">Periksa jawaban</button>
+                  <button type="button" class="quiz-reset-btn">Ulangi kuis</button>
+                </div>
+              </section>
               <div class="module-actions">
                 <button type="button" class="module-complete-btn" data-module="P13" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P13">Tanya AI tentang modul ini</button>
@@ -411,45 +826,122 @@ pm.test("response memiliki daftar data", () => {
           <details class="course-card" data-module="P14">
             <summary class="course-summary"><h3>Uji negatif &amp; keamanan dasar</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
             <div class="course-content">
-              <p class="course-lead">Uji negatif menguji perilaku API ketika pengguna mengirim input tidak wajar, melampaui batas, atau mencoba mengakses data atau tindakan tanpa hak.</p>
+              <p class="course-lead">Aplikasi yang tangguh bukan hanya berjalan saat input normal, tetapi juga mampu menolak data rusak, nilai di luar batas, muatan terlalu besar, dan percobaan akses ilegal tanpa membocorkan detail internal server.</p>
+              <figure class="lesson-figure">
+                <img src="images/modul-p14.jpg" alt="Ilustrasi perisai validasi batas input 1-10 yang memblokir request tidak valid dan membalas error 400 tanpa membocorkan server" loading="lazy" />
+                <figcaption>Gerbang validasi batas input menyaring payload tidak valid di luar aturan dan mengembalikan JSON error 400 yang aman serta terstruktur.</figcaption>
+              </figure>
               <section class="lesson-block">
-                <h4>1. Boundary testing dan validasi input</h4>
-                <p>Mulai dari batas yang sah, lalu coba nilai tepat di luar batas. Contohnya, jika jumlah harus dari 1 sampai 10, uji 1, 10, 0, dan 11. Jangan hanya menguji angka positif; juga periksa teks kosong, spasi saja, tipe data salah, nilai terlalu panjang, dan format yang tidak sesuai kontrak.</p>
-              </section>
-              <section class="lesson-block">
-                <h4>2. Bedakan 401 dan 403</h4>
-                <ul>
-                  <li><strong>401 Unauthorized:</strong> identitas belum terbukti karena token tidak ada, tidak sah, atau kedaluwarsa.</li>
-                  <li><strong>403 Forbidden:</strong> identitas dikenal, tetapi pengguna tidak memiliki izin untuk tindakan tersebut.</li>
-                  <li><strong>400 Bad Request:</strong> request sudah teridentifikasi, tetapi isinya tidak memenuhi aturan validasi.</li>
-                </ul>
-              </section>
-              <section class="lesson-block">
-                <h4>3. Periksa kontrak galat secara lengkap</h4>
-                <p>Status saja belum cukup. Pastikan response error juga memiliki <code>Content-Type</code> yang benar, bentuk JSON yang konsisten, kode galat yang bermakna, pesan yang membantu, dan detail validasi yang aman. Jangan mengembalikan stack trace, kunci rahasia, atau informasi konfigurasi internal.</p>
-                <div class="lesson-example">
-                  <pre><code>HTTP/1.1 400 Bad Request
-Content-Type: application/json
-
-{
-  "status": 400,
-  "error": "VALIDATION_ERROR",
-  "message": "Data tidak valid.",
-  "details": [
-    { "field": "jumlah", "rule": "between", "min": 1, "max": 10 }
-  ]
-}</code></pre>
+                <h4>1. Boundary Value Analysis (BVA) &amp; Equivalence Partitioning</h4>
+                <p>Bug sering bersembunyi tepat di tepi rentang nilai (kesalahan <code>&lt;</code> vs <code>&lt;=</code>). Teknik <strong>Boundary Value Analysis</strong> menguji nilai batas sah dan tepat di luar batas. Misalnya, jika parameter <code>limit</code> diizinkan antara <code>1</code> hingga <code>50</code>:</p>
+                <div class="lesson-table-wrap">
+                  <table class="lesson-table">
+                    <thead>
+                      <tr><th>Kategori Uji</th><th>Contoh Nilai Uji</th><th>Hasil yang Diharapkan</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>Batas bawah sah &amp; tepat di luar</td><td><code>1</code> (valid), <code>0</code> &amp; <code>-1</code> (tidak valid)</td><td><code>1</code> → <code>200</code>; <code>0</code> / <code>-1</code> → <code>400</code></td></tr>
+                      <tr><td>Batas atas sah &amp; tepat di luar</td><td><code>50</code> (valid), <code>51</code> (tidak valid)</td><td><code>50</code> → <code>200</code>; <code>51</code> → <code>400</code></td></tr>
+                      <tr><td>Tipe data &amp; format salah</td><td><code>"abc"</code>, <code>null</code>, <code>12.5</code>, string kosong <code>""</code></td><td><code>400 Bad Request</code> dengan pesan validasi jelas</td></tr>
+                    </tbody>
+                  </table>
                 </div>
               </section>
               <section class="lesson-block">
-                <h4>4. Laporkan cacat yang ditemukan</h4>
-                <p>Satu laporan cacat yang lengkap mencatat kondisi awal, langkah reproduksi, data atau token yang dipakai, hasil yang diharapkan, hasil aktual, status dan response, tingkat keparahan, bukti tangkapan layar, serta aturan perbaikan yang diperlukan. Hindari menyertakan credential atau token nyata dalam bukti.</p>
+                <h4>2. Skenario uji negatif wajib untuk API</h4>
+                <ul>
+                  <li><strong>JSON rusak atau bukan objek:</strong> mengirim <code>{bad json</code>, <code>null</code>, atau <code>[]</code> ke endpoint login/register → harus membalas <code>400</code>, bukan <code>500</code>.</li>
+                  <li><strong>Payload terlalu besar:</strong> mengirim pesan chat 5.000 karakter saat batas 4.000 karakter → ditolak dengan <code>413 Payload Too Large</code>.</li>
+                  <li><strong>Duplikasi data unik:</strong> mendaftar dengan <code>username</code> yang sudah dipakai → membalas <code>409 Conflict</code>.</li>
+                  <li><strong>Rate limiting:</strong> mengirim terlalu banyak request berturut-turut → membalas <code>429 Too Many Requests</code>.</li>
+                  <li><strong>Masalah autentikasi/otorisasi:</strong> token kosong/palsu (<code>401</code>) dan peran tidak cukup (<code>403</code>).</li>
+                </ul>
               </section>
               <section class="lesson-block">
-                <h4>5. Uji regresi setelah perbaikan</h4>
-                <p>Setelah cacat diperbaiki, jalankan kembali seluruh collection. Uji positif harus tetap berhasil, sedangkan uji negatif tetap ditolak sesuai kontrak. Uji hanya pada lingkungan latihan yang diizinkan.</p>
+                <h4>3. Kontrak error yang aman &amp; checklist keamanan dasar</h4>
+                <p>Pastikan response error memakai struktur JSON konsisten dan <strong>tidak pernah membocorkan</strong> stack trace kode, query SQL mentah, path file server, atau kunci rahasia (<code>SUPABASE_SECRET_KEY</code>, <code>SESSION_SECRET</code>).</p>
+                <div class="lesson-example">
+                  <h4>Contoh kontrak error yang bersih vs berbahaya</h4>
+                  <pre><code>// AMAN (konsisten &amp; tidak membocorkan detail server)
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+{
+  "status": 400,
+  "error": "VALIDATION_ERROR",
+  "message": "Password pendaftaran harus berisi 8–128 karakter."
+}
+
+// BERBAHAYA (jangan dikembalikan ke client!)
+{ "error": "PostgresError at /app/server.mjs:184 column password_hash ..." }</code></pre>
+                </div>
+                <ul>
+                  <li>Gunakan <em>parameterized query</em> atau API terkelola agar terhindar dari SQL Injection.</li>
+                  <li>Validasi panjang, tipe, dan daftar nilai yang diizinkan (<em>allowlist</em>) untuk setiap input.</li>
+                  <li>Tolak akses ke file internal seperti <code>/.env</code> atau <code>/server.mjs</code> dengan <code>404</code>/<code>403</code>.</li>
+                </ul>
               </section>
-              <div class="lesson-check"><strong>Inti modul</strong><p>Gunakan kasus batas, input tidak wajar, token tidak sah, dan hak akses yang kurang untuk membuktikan bahwa server menolak dengan status serta kontrak error yang benar. Catat temuan dan uji kembali setelah perbaikan.</p></div>
+              <section class="lesson-block">
+                <h4>4. Template laporan cacat (Bug Report) siap pakai</h4>
+                <p>Saat menemukan perilaku yang melanggar kontrak, dokumentasikan secara sistematis agar pengembang dapat langsung mereproduksi dan memperbaikinya:</p>
+                <div class="lesson-example">
+                  <pre><code>Judul       : POST /api/progress menerima moduleId "P99" tanpa error 400
+Tingkat     : High (Integritas data)
+Langkah Reproduksi:
+  1. Login sebagai mahasiswa untuk mendapatkan token (disamarkan).
+  2. Kirim PUT /api/progress dengan body {"moduleId":"P99","completed":true}.
+Hasil Harapan : Server menolak dengan 400 VALIDATION_ERROR.
+Hasil Aktual  : Server mengembalikan 500 Internal Server Error + stack trace.
+Bukti Aman    : Screenshot response tanpa menyertakan Bearer token asli.</code></pre>
+                </div>
+                <div class="lesson-tip">
+                  <strong>Aturan emas laporan bukti:</strong>
+                  <p>Selalu samarkan atau potong nilai header <code>Authorization: Bearer ...</code> dan password asli sebelum melampirkan screenshot atau log ke laporan praktikum.</p>
+                </div>
+              </section>
+              <section class="lesson-block">
+                <h4>5. Uji regresi setelah perbaikan cacat</h4>
+                <p>Setelah bug diperbaiki, jalankan ulang uji positif dan negatif secara bersamaan: input sah tetap berhasil (<code>200</code>/<code>201</code>), sedangkan semua kasus batas, tipe data salah, dan akses ilegal ditolak bersih sesuai kontrak.</p>
+              </section>
+              <div class="lesson-check"><strong>Inti modul</strong><p>Uji nilai batas (BVA), tipe data salah, payload besar, dan akses ilegal; pastikan server menolak dengan JSON error yang aman tanpa membocorkan detail internal, lalu catat bukti yang aman dan jalankan uji regresi.</p></div>
+              <section class="module-quiz" data-quiz-module="P14" aria-label="Kuis pemahaman modul P14">
+                <div class="quiz-header">
+                  <div>
+                    <span class="quiz-eyebrow">LATIHAN PEMAHAMAN</span>
+                    <h4>Uji Pemahaman Modul P14</h4>
+                  </div>
+                  <span class="quiz-score-pill" aria-live="polite">Belum dinilai</span>
+                </div>
+                <div class="quiz-list">
+                  <fieldset class="quiz-question" data-answer="b">
+                    <legend>1. Jika suatu endpoint menetapkan aturan jumlah item sah dari <code>1</code> sampai <code>10</code>, kombinasi nilai batas (Boundary Value Analysis) mana yang paling tepat diuji?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q1" value="a" /><span>2, 4, 6, 8</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q1" value="b" /><span>0, 1, 10, 11</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q1" value="c" /><span>5, 50, 500</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q1" value="d" /><span>Hanya angka 5 saja</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Boundary Value Analysis menguji tepat di nilai batas yang sah (1 dan 10) serta tepat di luar batas (0 dan 11)."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="d">
+                    <legend>2. Mengapa response error API dilarang mengembalikan <em>stack trace</em> kode program atau detail query SQL mentah ke client?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q2" value="a" /><span>Karena ukuran JSON jadi terlalu kecil</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q2" value="b" /><span>Karena browser tidak bisa menampilkan teks panjang</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q2" value="c" /><span>Karena status 500 tidak boleh memakai JSON</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q2" value="d" /><span>Karena membocorkan struktur internal server dan celah yang dapat dimanfaatkan penyerang</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Stack trace dan query SQL mengungkap path file, library, dan skema database kepada pihak luar sehingga berisiko bagi keamanan."></p>
+                  </fieldset>
+                  <fieldset class="quiz-question" data-answer="a">
+                    <legend>3. Saat menyertakan screenshot request di laporan bug praktikum, langkah keamanan apa yang wajib dilakukan?</legend>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q3" value="a" /><span>Menyamarkan atau menyembunyikan Bearer token dan password asli</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q3" value="b" /><span>Menampilkan file .env lengkap agar mudah dibaca</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q3" value="c" /><span>Mengubah status 400 menjadi 200 di screenshot</span></label>
+                    <label class="quiz-option"><input type="radio" name="quiz-P14-q3" value="d" /><span>Menghapus langkah reproduksi dari laporan</span></label>
+                    <p class="quiz-feedback hidden" data-explanation="Kredensial seperti Bearer token, API key, dan password asli harus disamarkan dalam bukti laporan agar tidak disalahgunakan."></p>
+                  </fieldset>
+                </div>
+                <div class="quiz-actions">
+                  <button type="button" class="quiz-check-btn">Periksa jawaban</button>
+                  <button type="button" class="quiz-reset-btn">Ulangi kuis</button>
+                </div>
+              </section>
               <div class="module-actions">
                 <button type="button" class="module-complete-btn" data-module="P14" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P14">Tanya AI tentang modul ini</button>
