@@ -880,3 +880,83 @@ function initModuleQuizzes() {
 }
 
 initModuleQuizzes();
+
+function initInteractiveStars() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const starElements = Array.from(document.querySelectorAll('.firefly-background .firefly'));
+  if (!starElements.length) return;
+
+  const stars = starElements.map((el, index) => ({
+    el,
+    depth: 0.45 + ((index * 7) % 10) * 0.083,
+    ease: 0.05 + ((index * 3) % 7) * 0.011,
+    x: 0,
+    y: 0,
+    tx: 0,
+    ty: 0
+  }));
+
+  let rafId = null;
+
+  function scheduleRender() {
+    if (rafId !== null) return;
+    rafId = window.requestAnimationFrame(animateStars);
+  }
+
+  function animateStars() {
+    let stillMoving = false;
+    for (const star of stars) {
+      const dx = star.tx - star.x;
+      const dy = star.ty - star.y;
+      if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) {
+        star.x = star.tx;
+        star.y = star.ty;
+      } else {
+        star.x += dx * star.ease;
+        star.y += dy * star.ease;
+        stillMoving = true;
+      }
+      star.el.style.translate = `${star.x.toFixed(1)}px ${star.y.toFixed(1)}px`;
+    }
+    rafId = stillMoving ? window.requestAnimationFrame(animateStars) : null;
+  }
+
+  window.addEventListener('pointermove', (event) => {
+    const width = window.innerWidth || 1;
+    const height = window.innerHeight || 1;
+    const normX = event.clientX / width - 0.5;
+    const normY = event.clientY / height - 0.5;
+    const radius = 260;
+
+    for (const star of stars) {
+      let targetX = normX * 150 * star.depth;
+      let targetY = normY * 115 * star.depth;
+
+      const baseX = star.el.offsetLeft + star.el.offsetWidth / 2;
+      const baseY = star.el.offsetTop + star.el.offsetHeight / 2;
+      const dx = event.clientX - (baseX + targetX);
+      const dy = event.clientY - (baseY + targetY);
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 0 && dist < radius) {
+        const pull = (1 - dist / radius) * 0.35;
+        targetX += dx * pull;
+        targetY += dy * pull;
+      }
+
+      star.tx = targetX;
+      star.ty = targetY;
+    }
+    scheduleRender();
+  }, { passive: true });
+
+  document.addEventListener('mouseleave', () => {
+    for (const star of stars) {
+      star.tx = 0;
+      star.ty = 0;
+    }
+    scheduleRender();
+  });
+}
+
+initInteractiveStars();
