@@ -61,6 +61,92 @@ const progressText = document.getElementById('progress-text');
 const progressPercent = document.getElementById('progress-percent');
 const progressFill = document.getElementById('progress-fill');
 
+const pageHome = document.getElementById('page-home');
+const pageMateri = document.getElementById('page-materi');
+const pageModuleDetail = document.getElementById('page-module-detail');
+const breadcrumbCurrent = document.getElementById('breadcrumb-current');
+const btnContinueModule = document.getElementById('btn-continue-module');
+const btnHomeOpenChat = document.getElementById('btn-home-open-chat');
+
+const MODULE_TITLES = {
+  P09: 'Postman & pengenalan API',
+  P10: 'Autentikasi token & hak akses',
+  P11: 'Paginasi, filter & versi API',
+  P12: 'OpenAPI & integrasi data',
+  P13: 'Testing & inspeksi API',
+  P14: 'Uji negatif & keamanan dasar'
+};
+
+function parseHashRoute() {
+  const cleaned = window.location.hash.replace(/^#\/?/, '').trim();
+  if (!cleaned || cleaned.toLowerCase() === 'beranda') return 'beranda';
+  if (cleaned.toLowerCase() === 'materi') return 'materi';
+  const moduleMatch = cleaned.match(/^materi\/(p(?:09|1[0-4]))$/i);
+  if (moduleMatch) return `materi/${moduleMatch[1].toUpperCase()}`;
+  return 'beranda';
+}
+
+function renderRoute(route = 'beranda', { updateHash = false, scrollTop = true } = {}) {
+  const moduleMatch = typeof route === 'string' ? route.match(/^materi\/(P(?:09|1[0-4]))$/) : null;
+  const normalizedRoute = moduleMatch ? `materi/${moduleMatch[1]}` : route === 'materi' ? 'materi' : 'beranda';
+
+  if (pageHome) pageHome.classList.toggle('hidden', normalizedRoute !== 'beranda');
+  if (pageMateri) pageMateri.classList.toggle('hidden', normalizedRoute !== 'materi');
+  if (pageModuleDetail) pageModuleDetail.classList.toggle('hidden', !moduleMatch);
+
+  document.querySelectorAll('.dashboard-nav .nav-link[data-nav-group]').forEach(link => {
+    const isActive = normalizedRoute === 'beranda'
+      ? link.dataset.navGroup === 'beranda'
+      : link.dataset.navGroup === 'materi';
+    link.classList.toggle('active', isActive);
+  });
+
+  if (moduleMatch) {
+    const activeModule = moduleMatch[1];
+    document.querySelectorAll('.module-page[data-page-module]').forEach(page => {
+      page.classList.toggle('hidden', page.dataset.pageModule !== activeModule);
+    });
+    document.querySelectorAll('.module-switcher-link[data-switcher-module]').forEach(link => {
+      link.classList.toggle('active', link.dataset.switcherModule === activeModule);
+    });
+    if (breadcrumbCurrent) {
+      breadcrumbCurrent.textContent = `${activeModule} — ${MODULE_TITLES[activeModule] || ''}`;
+    }
+  }
+
+  if (updateHash) {
+    const targetHash = `#/${normalizedRoute}`;
+    if (window.location.hash !== targetHash) {
+      history.replaceState(null, '', targetHash);
+    }
+  }
+  if (scrollTop) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+document.addEventListener('click', (event) => {
+  const routeEl = event.target.closest('[data-route]');
+  if (!routeEl || !currentUser) return;
+  event.preventDefault();
+  const targetRoute = routeEl.dataset.route;
+  const targetHash = `#/${targetRoute}`;
+  if (window.location.hash !== targetHash) {
+    window.location.hash = targetHash;
+  } else {
+    renderRoute(targetRoute, { updateHash: false, scrollTop: true });
+  }
+});
+
+window.addEventListener('hashchange', () => {
+  if (!currentUser) return;
+  renderRoute(parseHashRoute(), { updateHash: false, scrollTop: true });
+});
+
+if (btnHomeOpenChat) {
+  btnHomeOpenChat.addEventListener('click', () => openChat());
+}
+
 // Format jam HH:MM ala aplikasi chat
 function getCurrentTime(isoString = null) {
   const date = isoString ? new Date(isoString) : new Date();
@@ -110,12 +196,23 @@ function renderModuleProgress() {
   const count = completedModules.size;
   const total = ALL_MODULES.length;
   const pct = Math.round((count / total) * 100);
+  const progressLabel = `${count}/${total} Modul Selesai`;
 
-  if (progressText) progressText.textContent = `${count}/${total} Modul Selesai`;
+  if (progressText) progressText.textContent = progressLabel;
   if (progressPercent) progressPercent.textContent = `${pct}%`;
   if (progressFill) progressFill.style.width = `${pct}%`;
 
-  document.querySelectorAll('.course-card[data-module]').forEach(card => {
+  document.querySelectorAll('.progress-text-mirror').forEach(el => {
+    el.textContent = progressLabel;
+  });
+  document.querySelectorAll('.progress-percent-mirror').forEach(el => {
+    el.textContent = `${pct}%`;
+  });
+  document.querySelectorAll('.progress-fill-mirror').forEach(el => {
+    el.style.width = `${pct}%`;
+  });
+
+  document.querySelectorAll('.module-catalog-card[data-module], .module-page[data-module]').forEach(card => {
     const moduleId = card.dataset.module;
     const isDone = completedModules.has(moduleId);
     card.classList.toggle('completed', isDone);
@@ -130,6 +227,28 @@ function renderModuleProgress() {
       btn.textContent = isDone ? '✓ Modul selesai' : 'Tandai modul selesai';
     }
   });
+
+  document.querySelectorAll('.home-module-link[data-module]').forEach(link => {
+    const isDone = completedModules.has(link.dataset.module);
+    link.classList.toggle('completed', isDone);
+    const statusBadge = link.querySelector('.quick-status-badge');
+    if (statusBadge) statusBadge.textContent = isDone ? '✓ Selesai' : 'Belum selesai';
+  });
+
+  document.querySelectorAll('.module-switcher-link[data-switcher-module]').forEach(link => {
+    link.classList.toggle('completed', completedModules.has(link.dataset.switcherModule));
+  });
+
+  if (btnContinueModule) {
+    const nextModule = ALL_MODULES.find(id => !completedModules.has(id));
+    if (nextModule) {
+      btnContinueModule.dataset.route = `materi/${nextModule}`;
+      btnContinueModule.textContent = count === 0 ? `Mulai dari ${nextModule} →` : `Lanjutkan: ${nextModule} →`;
+    } else {
+      btnContinueModule.dataset.route = 'materi/P09';
+      btnContinueModule.textContent = 'Ulas kembali: P09 →';
+    }
+  }
 }
 
 async function loadModuleProgress() {
@@ -358,6 +477,7 @@ function startSession(userData, authMeta = { endpoint: 'POST /api/login', status
   chatScreen.classList.add('hidden');
   chatLauncher.classList.remove('hidden');
   chatLauncher.setAttribute('aria-expanded', 'false');
+  renderRoute(parseHashRoute(), { updateHash: true, scrollTop: false });
   updateAIConnectionStatus();
   loadModuleProgress();
   loadBotConversation(currentBot.id, authMeta);
@@ -376,6 +496,9 @@ btnLogout.addEventListener('click', () => {
   dashboardScreen.classList.add('hidden');
   chatScreen.classList.add('hidden');
   loginScreen.classList.remove('hidden');
+  if (window.location.hash) {
+    history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  }
   passwordInput.value = '';
   registerPasswordInput.value = '';
   registerPasswordConfirmInput.value = '';

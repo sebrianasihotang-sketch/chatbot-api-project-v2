@@ -102,9 +102,10 @@
 
   <div id="dashboard-screen" class="dashboard-screen hidden">
     <header class="dashboard-topbar">
-      <a class="brand dashboard-brand" href="#" aria-label="RuangAPI beranda"><span class="brand-mark">r<span>.</span></span><span>ruang<span>api</span></span></a>
+      <a class="brand dashboard-brand" href="#/beranda" data-route="beranda" aria-label="RuangAPI beranda"><span class="brand-mark">r<span>.</span></span><span>ruang<span>api</span></span></a>
       <nav class="dashboard-nav" aria-label="Navigasi utama">
-        <a href="#materi">Materi belajar</a>
+        <a href="#/beranda" class="nav-link active" data-route="beranda" data-nav-group="beranda">Beranda</a>
+        <a href="#/materi" class="nav-link" data-route="materi" data-nav-group="materi">Materi</a>
       </nav>
       <div class="dashboard-user">
         <span class="avatar-ring dashboard-avatar"><span id="user-avatar-icon">🎓</span></span>
@@ -114,25 +115,92 @@
     </header>
 
     <main class="dashboard-main">
-      <section class="dashboard-welcome">
-        <div class="welcome-copy">
-          <span class="eyebrow"><span class="eyebrow-dot"></span> RUANG BELAJAR API</span>
-          <h1>Belajar API, <span>selangkah demi selangkah.</span></h1>
-          <p>Semua materi praktikum tersusun di sini. Pilih topik untuk mulai belajar, atau tanyakan langsung pada AI.</p>
-          <a class="welcome-link" href="#materi">Jelajahi materi <span aria-hidden="true">↓</span></a>
-        </div>
-        <div class="welcome-visual" aria-hidden="true">
-          <div class="welcome-orbit"></div>
-          <div class="welcome-orbit orbit-small"></div>
-          <div class="welcome-api-card"><span>API</span><small>request <b>→</b> response</small></div>
-          <span class="welcome-badge badge-post">POST <b>200 OK</b></span>
-          <span class="welcome-badge badge-json">{ } JSON</span>
-        </div>
+      <section id="page-home" class="app-page" aria-label="Beranda RuangAPI">
+        <section class="dashboard-welcome">
+          <div class="welcome-copy">
+            <span class="eyebrow"><span class="eyebrow-dot"></span> RUANG BELAJAR API</span>
+            <h1>Belajar API, <span>selangkah demi selangkah.</span></h1>
+            <p>Semua materi praktikum tersusun rapi per halaman modul. Mulai dari pengenalan HTTP hingga uji negatif dan keamanan dasar.</p>
+            <div class="welcome-actions">
+              <a class="btn-primary-link" href="#/materi" data-route="materi">Buka daftar materi <span aria-hidden="true">→</span></a>
+              <button type="button" id="btn-continue-module" class="btn-secondary-link" data-route="materi/P09">Mulai dari P09</button>
+              <button type="button" id="btn-home-open-chat" class="btn-ghost-link">Tanya AI</button>
+            </div>
+          </div>
+          <div class="welcome-visual" aria-hidden="true">
+            <div class="welcome-orbit"></div>
+            <div class="welcome-orbit orbit-small"></div>
+            <div class="welcome-api-card"><span>API</span><small>request <b>→</b> response</small></div>
+            <span class="welcome-badge badge-post">POST <b>200 OK</b></span>
+            <span class="welcome-badge badge-json">{ } JSON</span>
+          </div>
+        </section>
+
+        <section class="home-stats-grid" aria-label="Ringkasan belajar">
+          <article class="home-stat-card">
+            <span class="eyebrow">PROGRES BELAJAR</span>
+            <div class="stat-value-row"><span class="progress-text-mirror">0/6 Modul Selesai</span><b class="progress-percent-mirror">0%</b></div>
+            <div class="progress-track"><div class="progress-fill progress-fill-mirror"></div></div>
+            <p>Progres modulmu otomatis tersimpan ke akun Supabase.</p>
+          </article>
+          <article class="home-stat-card">
+            <span class="eyebrow">KURIKULUM PRAKTIKUM</span>
+            <h3>6 Modul Terstruktur</h3>
+            <p>P09–P14 lengkap dengan ilustrasi visual, tabel perbandingan, contoh kode, dan 18 soal kuis interaktif.</p>
+          </article>
+          <article class="home-stat-card">
+            <span class="eyebrow">ASISTEN BELAJAR</span>
+            <h3>RuangAPI AI</h3>
+            <p>4 gaya asisten siap menjelaskan materi, status HTTP, SQL, dan pengujian API dengan inspeksi JSON.</p>
+          </article>
+        </section>
+
+        <section class="home-quick-section" aria-label="Akses cepat modul">
+          <div class="home-quick-header">
+            <div>
+              <span class="eyebrow">AKSES CEPAT</span>
+              <h2>Pilih modul untuk langsung belajar</h2>
+            </div>
+            <a class="welcome-link" href="#/materi" data-route="materi">Lihat semua materi <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="home-quick-grid">
+            <a href="#/materi/P09" class="home-module-link" data-route="materi/P09" data-module="P09">
+              <span class="home-module-top"><b>P09</b><span class="quick-status-badge">Belum selesai</span></span>
+              <strong>Postman &amp; pengenalan API</strong>
+              <small>Request–response, URL, metode HTTP</small>
+            </a>
+            <a href="#/materi/P10" class="home-module-link" data-route="materi/P10" data-module="P10">
+              <span class="home-module-top"><b>P10</b><span class="quick-status-badge">Belum selesai</span></span>
+              <strong>Autentikasi token &amp; hak akses</strong>
+              <small>Bearer token, RBAC, 401 vs 403</small>
+            </a>
+            <a href="#/materi/P11" class="home-module-link" data-route="materi/P11" data-module="P11">
+              <span class="home-module-top"><b>P11</b><span class="quick-status-badge">Belum selesai</span></span>
+              <strong>Paginasi, filter &amp; versi API</strong>
+              <small>Limit/offset, cursor, filter, v1/v2</small>
+            </a>
+            <a href="#/materi/P12" class="home-module-link" data-route="materi/P12" data-module="P12">
+              <span class="home-module-top"><b>P12</b><span class="quick-status-badge">Belum selesai</span></span>
+              <strong>OpenAPI &amp; integrasi data</strong>
+              <small>Kontrak YAML, CRUD, state UI</small>
+            </a>
+            <a href="#/materi/P13" class="home-module-link" data-route="materi/P13" data-module="P13">
+              <span class="home-module-top"><b>P13</b><span class="quick-status-badge">Belum selesai</span></span>
+              <strong>Testing &amp; inspeksi API</strong>
+              <small>Matriks uji, script Postman, regresi</small>
+            </a>
+            <a href="#/materi/P14" class="home-module-link" data-route="materi/P14" data-module="P14">
+              <span class="home-module-top"><b>P14</b><span class="quick-status-badge">Belum selesai</span></span>
+              <strong>Uji negatif &amp; keamanan dasar</strong>
+              <small>Boundary testing, kontrak error, bug report</small>
+            </a>
+          </div>
+        </section>
       </section>
 
-      <section id="materi" class="materials-section">
+      <section id="page-materi" class="app-page materials-section hidden" aria-label="Daftar semua materi">
         <div class="materials-heading">
-          <div><span class="eyebrow">PETA BELAJAR</span><h2>Semua materi</h2><p>Enam modul praktikum API, dari mengirim request sampai menemukan dan melaporkan cacat.</p></div>
+          <div><span class="eyebrow">PETA BELAJAR</span><h2>Semua materi</h2><p>Pilih salah satu modul di bawah untuk membuka halaman materinya lengkap dengan gambar dan kuis.</p></div>
           <div class="materials-meta">
             <div class="progress-summary" aria-live="polite">
               <div class="progress-label-row"><span id="progress-text">0/6 Modul Selesai</span><b id="progress-percent">0%</b></div>
@@ -142,10 +210,132 @@
           </div>
         </div>
 
-        <div class="course-grid">
-          <details class="course-card" data-module="P09">
-            <summary class="course-summary"><h3>Postman &amp; pengenalan API</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
-            <div class="course-content">
+        <div class="catalog-grid">
+          <article class="module-catalog-card" data-module="P09">
+            <div class="catalog-thumb">
+              <img src="images/modul-p09.jpg" alt="Ilustrasi modul P09 Postman dan pengenalan API" loading="lazy" />
+              <span class="catalog-code">P09</span>
+              <span class="course-badge" aria-hidden="true"></span>
+            </div>
+            <div class="catalog-body">
+              <h3>Postman &amp; pengenalan API</h3>
+              <p>Analogi API, anatomi URL, perbandingan metode HTTP (GET–DELETE), kelas status 2xx–5xx, dan praktik Postman.</p>
+              <div class="catalog-footer">
+                <span class="catalog-meta">Ilustrasi visual · 3 soal kuis</span>
+                <a href="#/materi/P09" class="catalog-open-btn" data-route="materi/P09">Buka halaman modul →</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="module-catalog-card" data-module="P10">
+            <div class="catalog-thumb">
+              <img src="images/modul-p10.jpg" alt="Ilustrasi modul P10 Autentikasi token dan hak akses" loading="lazy" />
+              <span class="catalog-code">P10</span>
+              <span class="course-badge" aria-hidden="true"></span>
+            </div>
+            <div class="catalog-body">
+              <h3>Autentikasi token &amp; hak akses</h3>
+              <p>Perbedaan autentikasi vs otorisasi, alur Bearer token, status 401 vs 403, serta matriks hak akses RBAC.</p>
+              <div class="catalog-footer">
+                <span class="catalog-meta">Ilustrasi visual · 3 soal kuis</span>
+                <a href="#/materi/P10" class="catalog-open-btn" data-route="materi/P10">Buka halaman modul →</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="module-catalog-card" data-module="P11">
+            <div class="catalog-thumb">
+              <img src="images/modul-p11.jpg" alt="Ilustrasi modul P11 Paginasi, filter, dan versi API" loading="lazy" />
+              <span class="catalog-code">P11</span>
+              <span class="course-badge" aria-hidden="true"></span>
+            </div>
+            <div class="catalog-body">
+              <h3>Paginasi, filter &amp; versi API</h3>
+              <p>Menghitung limit/offset, perbandingan cursor pagination, kombinasi filter dan sort, serta strategi versi v1/v2.</p>
+              <div class="catalog-footer">
+                <span class="catalog-meta">Ilustrasi visual · 3 soal kuis</span>
+                <a href="#/materi/P11" class="catalog-open-btn" data-route="materi/P11">Buka halaman modul →</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="module-catalog-card" data-module="P12">
+            <div class="catalog-thumb">
+              <img src="images/modul-p12.jpg" alt="Ilustrasi modul P12 OpenAPI dan integrasi data" loading="lazy" />
+              <span class="catalog-code">P12</span>
+              <span class="course-badge" aria-hidden="true"></span>
+            </div>
+            <div class="catalog-body">
+              <h3>OpenAPI &amp; integrasi data</h3>
+              <p>Anatomi kontrak OpenAPI YAML, pemetaan CRUD (POST/GET/PUT/PATCH/DELETE), 4 state UI frontend, dan validasi ganda.</p>
+              <div class="catalog-footer">
+                <span class="catalog-meta">Ilustrasi visual · 3 soal kuis</span>
+                <a href="#/materi/P12" class="catalog-open-btn" data-route="materi/P12">Buka halaman modul →</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="module-catalog-card" data-module="P13">
+            <div class="catalog-thumb">
+              <img src="images/modul-p13.jpg" alt="Ilustrasi modul P13 Testing dan inspeksi API" loading="lazy" />
+              <span class="catalog-code">P13</span>
+              <span class="course-badge" aria-hidden="true"></span>
+            </div>
+            <div class="catalog-body">
+              <h3>Testing &amp; inspeksi API</h3>
+              <p>Matriks kasus uji, script assertion Postman, inspeksi Postman Console, uji regresi, serta fault injection aman.</p>
+              <div class="catalog-footer">
+                <span class="catalog-meta">Ilustrasi visual · 3 soal kuis</span>
+                <a href="#/materi/P13" class="catalog-open-btn" data-route="materi/P13">Buka halaman modul →</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="module-catalog-card" data-module="P14">
+            <div class="catalog-thumb">
+              <img src="images/modul-p14.jpg" alt="Ilustrasi modul P14 Uji negatif dan keamanan dasar" loading="lazy" />
+              <span class="catalog-code">P14</span>
+              <span class="course-badge" aria-hidden="true"></span>
+            </div>
+            <div class="catalog-body">
+              <h3>Uji negatif &amp; keamanan dasar</h3>
+              <p>Boundary Value Analysis, uji payload rusak, kontrak error JSON yang aman, checklist keamanan, dan template Bug Report.</p>
+              <div class="catalog-footer">
+                <span class="catalog-meta">Ilustrasi visual · 3 soal kuis</span>
+                <a href="#/materi/P14" class="catalog-open-btn" data-route="materi/P14">Buka halaman modul →</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="page-module-detail" class="app-page hidden" aria-label="Halaman detail modul">
+        <div class="module-detail-bar">
+          <a href="#/materi" class="back-to-materials" data-route="materi">← Kembali ke Materi</a>
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="#/beranda" data-route="beranda">Beranda</a>
+            <span aria-hidden="true">/</span>
+            <a href="#/materi" data-route="materi">Materi</a>
+            <span aria-hidden="true">/</span>
+            <strong id="breadcrumb-current">P09</strong>
+          </nav>
+        </div>
+
+        <nav class="module-switcher" aria-label="Pindah modul">
+          <a href="#/materi/P09" class="module-switcher-link" data-route="materi/P09" data-switcher-module="P09">P09</a>
+          <a href="#/materi/P10" class="module-switcher-link" data-route="materi/P10" data-switcher-module="P10">P10</a>
+          <a href="#/materi/P11" class="module-switcher-link" data-route="materi/P11" data-switcher-module="P11">P11</a>
+          <a href="#/materi/P12" class="module-switcher-link" data-route="materi/P12" data-switcher-module="P12">P12</a>
+          <a href="#/materi/P13" class="module-switcher-link" data-route="materi/P13" data-switcher-module="P13">P13</a>
+          <a href="#/materi/P14" class="module-switcher-link" data-route="materi/P14" data-switcher-module="P14">P14</a>
+        </nav>
+
+        <article class="module-page module-page-card hidden" data-module="P09" data-page-module="P09">
+          <header class="module-page-header">
+            <div><span class="module-code-tag">MODUL P09</span><h2>Postman &amp; pengenalan API</h2></div>
+            <span class="course-badge" aria-hidden="true"></span>
+          </header>
+          <div class="course-content">
               <p class="course-lead">Modul ini mengenalkan cara aplikasi saling bertukar data melalui HTTP API, membaca anatomi URL dan response, serta menguji endpoint secara terstruktur menggunakan Postman.</p>
               <figure class="lesson-figure">
                 <img src="images/modul-p09.jpg" alt="Ilustrasi alur request dan response HTTP antara client laptop, jembatan API, dan server dengan balasan 200 OK" loading="lazy" />
@@ -286,11 +476,18 @@ HTTP/1.1 201 Created
                 <button type="button" class="module-complete-btn" data-module="P09" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P09">Tanya AI tentang modul ini</button>
               </div>
+              <nav class="module-pager" aria-label="Navigasi antar modul">
+                <a href="#/materi" class="pager-btn pager-prev" data-route="materi">← Daftar Materi</a>
+                <a href="#/materi/P10" class="pager-btn pager-next" data-route="materi/P10">Modul berikutnya: P10 →</a>
+              </nav>
             </div>
-          </details>
+          </article>
 
-          <details class="course-card" data-module="P10">
-            <summary class="course-summary"><h3>Autentikasi token &amp; hak akses</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <article class="module-page module-page-card hidden" data-module="P10" data-page-module="P10">
+            <header class="module-page-header">
+              <div><span class="module-code-tag">MODUL P10</span><h2>Autentikasi token &amp; hak akses</h2></div>
+              <span class="course-badge" aria-hidden="true"></span>
+            </header>
             <div class="course-content">
               <p class="course-lead">Pelajari bagaimana server mengenali identitas pengguna lewat token, membedakan penolakan 401 dan 403, serta menerapkan pembatasan hak akses berbasis peran (RBAC) yang aman.</p>
               <figure class="lesson-figure">
@@ -420,11 +617,18 @@ Authorization: Bearer &lt;token-dari-server&gt;</code></pre>
                 <button type="button" class="module-complete-btn" data-module="P10" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P10">Tanya AI tentang modul ini</button>
               </div>
+              <nav class="module-pager" aria-label="Navigasi antar modul">
+                <a href="#/materi/P09" class="pager-btn pager-prev" data-route="materi/P09">← Modul sebelumnya: P09</a>
+                <a href="#/materi/P11" class="pager-btn pager-next" data-route="materi/P11">Modul berikutnya: P11 →</a>
+              </nav>
             </div>
-          </details>
+          </article>
 
-          <details class="course-card" data-module="P11">
-            <summary class="course-summary"><h3>Paginasi, filter &amp; versi API</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <article class="module-page module-page-card hidden" data-module="P11" data-page-module="P11">
+            <header class="module-page-header">
+              <div><span class="module-code-tag">MODUL P11</span><h2>Paginasi, filter &amp; versi API</h2></div>
+              <span class="course-badge" aria-hidden="true"></span>
+            </header>
             <div class="course-content">
               <p class="course-lead">Mengirim puluhan ribu baris dalam satu response membuat aplikasi lambat dan boros bandwidth. Paginasi, filter, sorting, dan versioning menjaga performa sekaligus kompatibilitas jangka panjang.</p>
               <figure class="lesson-figure">
@@ -553,11 +757,18 @@ HTTP/1.1 400 Bad Request
                 <button type="button" class="module-complete-btn" data-module="P11" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P11">Tanya AI tentang modul ini</button>
               </div>
+              <nav class="module-pager" aria-label="Navigasi antar modul">
+                <a href="#/materi/P10" class="pager-btn pager-prev" data-route="materi/P10">← Modul sebelumnya: P10</a>
+                <a href="#/materi/P12" class="pager-btn pager-next" data-route="materi/P12">Modul berikutnya: P12 →</a>
+              </nav>
             </div>
-          </details>
+          </article>
 
-          <details class="course-card" data-module="P12">
-            <summary class="course-summary"><h3>OpenAPI &amp; integrasi data</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <article class="module-page module-page-card hidden" data-module="P12" data-page-module="P12">
+            <header class="module-page-header">
+              <div><span class="module-code-tag">MODUL P12</span><h2>OpenAPI &amp; integrasi data</h2></div>
+              <span class="course-badge" aria-hidden="true"></span>
+            </header>
             <div class="course-content">
               <p class="course-lead">OpenAPI menjadi kontrak resmi antara tim backend dan frontend agar kedua sisi memahami endpoint, skema JSON, autentikasi, serta penanganan status CRUD secara seragam.</p>
               <figure class="lesson-figure">
@@ -704,11 +915,18 @@ if (!res.ok) throw new Error(payload.message || `HTTP ${res.status}`);</code></p
                 <button type="button" class="module-complete-btn" data-module="P12" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P12">Tanya AI tentang modul ini</button>
               </div>
+              <nav class="module-pager" aria-label="Navigasi antar modul">
+                <a href="#/materi/P11" class="pager-btn pager-prev" data-route="materi/P11">← Modul sebelumnya: P11</a>
+                <a href="#/materi/P13" class="pager-btn pager-next" data-route="materi/P13">Modul berikutnya: P13 →</a>
+              </nav>
             </div>
-          </details>
+          </article>
 
-          <details class="course-card" data-module="P13">
-            <summary class="course-summary"><h3>Testing &amp; inspeksi API</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <article class="module-page module-page-card hidden" data-module="P13" data-page-module="P13">
+            <header class="module-page-header">
+              <div><span class="module-code-tag">MODUL P13</span><h2>Testing &amp; inspeksi API</h2></div>
+              <span class="course-badge" aria-hidden="true"></span>
+            </header>
             <div class="course-content">
               <p class="course-lead">Pengujian sistematis memastikan endpoint bekerja sesuai kontrak pada skenario sukses maupun gagal, serta menjaga fitur lama tidak rusak setelah ada perubahan kode (regresi).</p>
               <figure class="lesson-figure">
@@ -820,11 +1038,18 @@ pm.test("Response JSON memiliki token", () =&gt; {
                 <button type="button" class="module-complete-btn" data-module="P13" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P13">Tanya AI tentang modul ini</button>
               </div>
+              <nav class="module-pager" aria-label="Navigasi antar modul">
+                <a href="#/materi/P12" class="pager-btn pager-prev" data-route="materi/P12">← Modul sebelumnya: P12</a>
+                <a href="#/materi/P14" class="pager-btn pager-next" data-route="materi/P14">Modul berikutnya: P14 →</a>
+              </nav>
             </div>
-          </details>
+          </article>
 
-          <details class="course-card" data-module="P14">
-            <summary class="course-summary"><h3>Uji negatif &amp; keamanan dasar</h3><span class="course-badge" aria-hidden="true"></span><span class="course-chevron" aria-hidden="true">⌄</span></summary>
+          <article class="module-page module-page-card hidden" data-module="P14" data-page-module="P14">
+            <header class="module-page-header">
+              <div><span class="module-code-tag">MODUL P14</span><h2>Uji negatif &amp; keamanan dasar</h2></div>
+              <span class="course-badge" aria-hidden="true"></span>
+            </header>
             <div class="course-content">
               <p class="course-lead">Aplikasi yang tangguh bukan hanya berjalan saat input normal, tetapi juga mampu menolak data rusak, nilai di luar batas, muatan terlalu besar, dan percobaan akses ilegal tanpa membocorkan detail internal server.</p>
               <figure class="lesson-figure">
@@ -946,9 +1171,12 @@ Bukti Aman    : Screenshot response tanpa menyertakan Bearer token asli.</code><
                 <button type="button" class="module-complete-btn" data-module="P14" aria-pressed="false">Tandai modul selesai</button>
                 <button type="button" class="module-ask-btn" data-prompt="/materi P14">Tanya AI tentang modul ini</button>
               </div>
+              <nav class="module-pager" aria-label="Navigasi antar modul">
+                <a href="#/materi/P13" class="pager-btn pager-prev" data-route="materi/P13">← Modul sebelumnya: P13</a>
+                <a href="#/beranda" class="pager-btn pager-next" data-route="beranda">Kembali ke Beranda →</a>
+              </nav>
             </div>
-          </details>
-        </div>
+          </article>
       </section>
     </main>
 
