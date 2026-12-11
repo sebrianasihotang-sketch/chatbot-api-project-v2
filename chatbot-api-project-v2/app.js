@@ -7,7 +7,16 @@ let currentBot = {
 };
 const conversationHistory = new Map();
 const completedModules = new Set();
-const ALL_MODULES = ['P09', 'P10', 'P11', 'P12', 'P13', 'P14'];
+const ALL_MODULES = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
+const LEGACY_MODULE_MAP = {
+  P09: 'M1',
+  P10: 'M2',
+  P11: 'M3',
+  P12: 'M4',
+  P13: 'M5',
+  P14: 'M6',
+  P15: 'M7'
+};
 let currentUser = null;
 let isSending = false;
 
@@ -68,31 +77,65 @@ const breadcrumbCurrent = document.getElementById('breadcrumb-current');
 const btnContinueModule = document.getElementById('btn-continue-module');
 const btnHomeOpenChat = document.getElementById('btn-home-open-chat');
 
-const MODULE_TITLES = {
-  P09: 'Postman & pengenalan API',
-  P10: 'Autentikasi token & hak akses',
-  P11: 'Paginasi, filter & versi API',
-  P12: 'OpenAPI & integrasi data',
-  P13: 'Testing & inspeksi API',
-  P14: 'Uji negatif & keamanan dasar'
+const MODULE_LABELS = {
+  M1: 'Materi 1',
+  M2: 'Materi 2',
+  M3: 'Materi 3',
+  M4: 'Materi 4',
+  M5: 'Materi 5',
+  M6: 'Materi 6',
+  M7: 'Materi 7'
 };
+
+const MODULE_TITLES = {
+  M1: 'Postman & pengenalan API',
+  M2: 'Autentikasi token & hak akses',
+  M3: 'Paginasi, filter & versi API',
+  M4: 'OpenAPI & integrasi data',
+  M5: 'Testing & inspeksi API',
+  M6: 'Uji negatif & keamanan dasar',
+  M7: 'Milestone proyek API terpadu'
+};
+
+function normalizeClientModuleId(raw) {
+  const cleaned = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!cleaned) return '';
+  if (ALL_MODULES.includes(cleaned)) return cleaned;
+  if (Object.hasOwn(LEGACY_MODULE_MAP, cleaned)) return LEGACY_MODULE_MAP[cleaned];
+  const numMatch = cleaned.match(/^(?:MATERI)?([1-7])$/);
+  if (numMatch) return `M${numMatch[1]}`;
+  return '';
+}
+
+function getModuleNumber(moduleId) {
+  return moduleId.replace(/^M/, '');
+}
 
 function parseHashRoute() {
   const cleaned = window.location.hash.replace(/^#\/?/, '').trim();
   if (!cleaned || cleaned.toLowerCase() === 'beranda') return 'beranda';
   if (cleaned.toLowerCase() === 'materi') return 'materi';
-  const moduleMatch = cleaned.match(/^materi\/(p(?:09|1[0-4]))$/i);
-  if (moduleMatch) return `materi/${moduleMatch[1].toUpperCase()}`;
+  const moduleMatch = cleaned.match(/^materi\/(.+)$/i);
+  if (moduleMatch) {
+    const normalizedId = normalizeClientModuleId(moduleMatch[1]);
+    if (normalizedId) return `materi/${getModuleNumber(normalizedId)}`;
+  }
   return 'beranda';
 }
 
 function renderRoute(route = 'beranda', { updateHash = false, scrollTop = true } = {}) {
-  const moduleMatch = typeof route === 'string' ? route.match(/^materi\/(P(?:09|1[0-4]))$/) : null;
-  const normalizedRoute = moduleMatch ? `materi/${moduleMatch[1]}` : route === 'materi' ? 'materi' : 'beranda';
+  const rawSegment = typeof route === 'string' && route.startsWith('materi/')
+    ? normalizeClientModuleId(route.slice('materi/'.length))
+    : '';
+  const normalizedRoute = rawSegment
+    ? `materi/${getModuleNumber(rawSegment)}`
+    : route === 'materi'
+      ? 'materi'
+      : 'beranda';
 
   if (pageHome) pageHome.classList.toggle('hidden', normalizedRoute !== 'beranda');
   if (pageMateri) pageMateri.classList.toggle('hidden', normalizedRoute !== 'materi');
-  if (pageModuleDetail) pageModuleDetail.classList.toggle('hidden', !moduleMatch);
+  if (pageModuleDetail) pageModuleDetail.classList.toggle('hidden', !rawSegment);
 
   document.querySelectorAll('.dashboard-nav .nav-link[data-nav-group]').forEach(link => {
     const isActive = normalizedRoute === 'beranda'
@@ -101,16 +144,15 @@ function renderRoute(route = 'beranda', { updateHash = false, scrollTop = true }
     link.classList.toggle('active', isActive);
   });
 
-  if (moduleMatch) {
-    const activeModule = moduleMatch[1];
+  if (rawSegment) {
     document.querySelectorAll('.module-page[data-page-module]').forEach(page => {
-      page.classList.toggle('hidden', page.dataset.pageModule !== activeModule);
+      page.classList.toggle('hidden', page.dataset.pageModule !== rawSegment);
     });
     document.querySelectorAll('.module-switcher-link[data-switcher-module]').forEach(link => {
-      link.classList.toggle('active', link.dataset.switcherModule === activeModule);
+      link.classList.toggle('active', link.dataset.switcherModule === rawSegment);
     });
     if (breadcrumbCurrent) {
-      breadcrumbCurrent.textContent = `${activeModule} — ${MODULE_TITLES[activeModule] || ''}`;
+      breadcrumbCurrent.textContent = `${MODULE_LABELS[rawSegment] || rawSegment} — ${MODULE_TITLES[rawSegment] || ''}`;
     }
   }
 
@@ -184,7 +226,8 @@ function loadLocalProgress(username) {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
       for (const id of parsed) {
-        if (ALL_MODULES.includes(id)) completedModules.add(id);
+        const normalizedId = normalizeClientModuleId(id);
+        if (normalizedId) completedModules.add(normalizedId);
       }
     }
   } catch {
@@ -242,11 +285,12 @@ function renderModuleProgress() {
   if (btnContinueModule) {
     const nextModule = ALL_MODULES.find(id => !completedModules.has(id));
     if (nextModule) {
-      btnContinueModule.dataset.route = `materi/${nextModule}`;
-      btnContinueModule.textContent = count === 0 ? `Mulai dari ${nextModule} →` : `Lanjutkan: ${nextModule} →`;
+      const label = MODULE_LABELS[nextModule] || nextModule;
+      btnContinueModule.dataset.route = `materi/${getModuleNumber(nextModule)}`;
+      btnContinueModule.textContent = count === 0 ? `Mulai dari ${label} →` : `Lanjutkan: ${label} →`;
     } else {
-      btnContinueModule.dataset.route = 'materi/P09';
-      btnContinueModule.textContent = 'Ulas kembali: P09 →';
+      btnContinueModule.dataset.route = 'materi/1';
+      btnContinueModule.textContent = 'Ulas kembali: Materi 1 →';
     }
   }
 }
@@ -267,8 +311,9 @@ async function loadModuleProgress() {
     if (result.persisted && Array.isArray(result.data)) {
       completedModules.clear();
       for (const item of result.data) {
-        if (item.completed && ALL_MODULES.includes(item.module_id)) {
-          completedModules.add(item.module_id);
+        const normalizedId = item.completed ? normalizeClientModuleId(item.module_id) : '';
+        if (normalizedId) {
+          completedModules.add(normalizedId);
         }
       }
       saveLocalProgress(username);
@@ -351,7 +396,7 @@ async function loadBotConversation(botId, authMeta = null) {
     if (authMeta) {
       appendMessage(
         'bot',
-        `Halo **${userName}**! Selamat datang di **RuangAPI**. Tanyakan materi P09–P14 atau coba perintah \`/help\` dan \`/materi\`.`,
+        `Halo **${userName}**! Selamat datang di **RuangAPI**. Tanyakan **Materi 1–7** atau coba perintah \`/help\` dan \`/materi\`.`,
         authMeta
       );
     } else {

@@ -12,7 +12,16 @@ const scrypt = promisify(scryptCallback);
 const AI_RATE_LIMIT = 20;
 const AI_RATE_WINDOW_MS = 60_000;
 const aiRequestTimes = [];
-const VALID_MODULE_IDS = ['P09', 'P10', 'P11', 'P12', 'P13', 'P14'];
+const VALID_MODULE_IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
+const LEGACY_MODULE_MAP = {
+  P09: 'M1',
+  P10: 'M2',
+  P11: 'M3',
+  P12: 'M4',
+  P13: 'M5',
+  P14: 'M6',
+  P15: 'M7'
+};
 const DEFAULT_AI_MODEL = 'gemini-2.5-flash';
 const LOCAL_DEV_SESSION_SECRET = 'ruangapi-local-dev-session-secret';
 
@@ -26,35 +35,57 @@ const PUBLIC_FILES = {
   'images/modul-p11.jpg': { file: 'images/modul-p11.jpg', type: 'image/jpeg' },
   'images/modul-p12.jpg': { file: 'images/modul-p12.jpg', type: 'image/jpeg' },
   'images/modul-p13.jpg': { file: 'images/modul-p13.jpg', type: 'image/jpeg' },
-  'images/modul-p14.jpg': { file: 'images/modul-p14.jpg', type: 'image/jpeg' }
+  'images/modul-p14.jpg': { file: 'images/modul-p14.jpg', type: 'image/jpeg' },
+  'images/modul-7.jpg': { file: 'images/modul-7.jpg', type: 'image/jpeg' }
 };
 
 const COURSE_MODULES = {
-  P09: {
-    title: 'Pengenalan API dengan Postman',
+  M1: {
+    label: 'Materi 1',
+    title: 'Postman & pengenalan API',
     summary: 'Memahami alur request–response, endpoint, metode HTTP, header, body, dan status response. Di Postman, pilih metode dan URL, atur Params atau header/body bila perlu, tekan Send, lalu periksa status, waktu, dan JSON. Simpan request yang sudah benar ke collection.'
   },
-  P10: {
+  M2: {
+    label: 'Materi 2',
     title: 'Autentikasi token dan hak akses API',
     summary: 'Autentikasi membuktikan siapa pengguna; otorisasi menentukan tindakan yang boleh dilakukan. Kirim token pada header `Authorization: Bearer <token>`. `401` berarti identitas/token belum sah, sedangkan `403` berarti identitas dikenal tetapi tidak memiliki izin. Terapkan hak minimum untuk setiap role.'
   },
-  P11: {
+  M3: {
+    label: 'Materi 3',
     title: 'Paginasi, filter, dan versi API',
     summary: '`limit` membatasi jumlah item dan `offset` menentukan posisi awal, misalnya `?limit=10&offset=0`. Filter menyaring hasil dan sorting mengatur urutannya. Cursor cocok untuk daftar yang sering berubah. Versi seperti `/api/v1/books` membantu perubahan API tetap kompatibel dengan client lama.'
   },
-  P12: {
-    title: 'OpenAPI dan integrasi',
+  M4: {
+    label: 'Materi 4',
+    title: 'OpenAPI dan integrasi data',
     summary: 'OpenAPI adalah kontrak API yang mendokumentasikan `paths`, metode, `parameters`, `requestBody`, `responses`, autentikasi, dan `components/schemas`. CRUD umumnya memakai POST untuk membuat, GET untuk membaca, PUT/PATCH untuk mengubah, dan DELETE untuk menghapus. Cocokkan kontrak dengan response nyata saat mengintegrasikan frontend.'
   },
-  P13: {
-    title: 'API Testing',
+  M5: {
+    label: 'Materi 5',
+    title: 'Testing & inspeksi API',
     summary: 'Susun kasus uji dari kontrak untuk alur sukses dan gagal. Di Postman, kelompokkan request dalam collection dan tambahkan assertion untuk status, tipe konten, field wajib, serta bentuk data. Periksa request dan response saat tes gagal; setelah perbaikan, jalankan tes terkait lagi sebagai uji regresi.'
   },
-  P14: {
-    title: 'Uji negatif',
+  M6: {
+    label: 'Materi 6',
+    title: 'Uji negatif & keamanan dasar',
     summary: 'Uji input tidak valid dan nilai batas, misalnya jika rentang yang sah 1–10, periksa 1, 10, 0, dan 11. Pastikan error memiliki status dan JSON konsisten tanpa membocorkan detail internal. Catat langkah reproduksi, hasil harapan dan aktual, serta bukti yang aman; lakukan hanya pada lingkungan yang diizinkan dan jalankan regresi setelah perbaikan.'
+  },
+  M7: {
+    label: 'Materi 7',
+    title: 'Milestone proyek API terpadu',
+    summary: 'Menyatukan seluruh materi menjadi proyek terintegrasi (gladi bersih): samakan `openapi.json` dengan implementasi (L1), jalankan alur CRUD + login + galat di client (L2), rapikan test suite Postman minimal 75% operasi kontrak beserta kasus negatif 401/403/404/400-422 (L3), lakukan peer review berbasis README & OpenAPI (L4), dan capai minimal 70% kebutuhan milestone (L5). Jangan pernah menulis token/key mentah di ekspor koleksi—gunakan variabel environment.'
   }
 };
+
+function normalizeModuleId(raw) {
+  const cleaned = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!cleaned) return '';
+  if (VALID_MODULE_IDS.includes(cleaned)) return cleaned;
+  if (Object.hasOwn(LEGACY_MODULE_MAP, cleaned)) return LEGACY_MODULE_MAP[cleaned];
+  const numMatch = cleaned.match(/^(?:MATERI)?([1-7])$/);
+  if (numMatch) return `M${numMatch[1]}`;
+  return '';
+}
 
 function loadEnvironmentFile() {
   let contents;
@@ -351,21 +382,21 @@ function getLocalReply(message) {
   if (command) {
     const [, name, argument = ''] = command;
     if (name === 'help' || name === 'bantuan') {
-      return 'Perintah yang tersedia:\n• `/help` — tampilkan bantuan.\n• `/materi` — daftar modul P09–P14.\n• `/materi P09` sampai `/materi P14` — ringkasan modul.\n• `/http 401` — arti status HTTP (ganti 401 dengan kode lain).\n• `/contoh GET` — contoh penggunaan metode HTTP.\n• `/server-stats` — status server (khusus admin).\n\nKamu juga bisa bertanya biasa, misalnya “apa beda 401 dan 403?” atau “jelaskan limit dan offset”.';
+      return 'Perintah yang tersedia:\n• `/help` — tampilkan bantuan.\n• `/materi` — daftar Materi 1–7.\n• `/materi 1` sampai `/materi 7` — ringkasan materi.\n• `/http 401` — arti status HTTP (ganti 401 dengan kode lain).\n• `/contoh GET` — contoh penggunaan metode HTTP.\n• `/server-stats` — status server (khusus admin).\n\nKamu juga bisa bertanya biasa, misalnya “apa beda 401 dan 403?” atau “jelaskan milestone proyek”.';
     }
 
     if (name === 'materi') {
-      const requestedModule = argument.toUpperCase().replace(/\s/g, '');
-      if (requestedModule && COURSE_MODULES[requestedModule]) {
-        const module = COURSE_MODULES[requestedModule];
-        return `**${requestedModule} — ${module.title}**\n${module.summary}`;
+      const requestedId = normalizeModuleId(argument);
+      if (requestedId && COURSE_MODULES[requestedId]) {
+        const module = COURSE_MODULES[requestedId];
+        return `**${module.label} — ${module.title}**\n${module.summary}`;
       }
-      if (requestedModule) {
-        return 'Modul tidak ditemukan. Gunakan `/materi` untuk melihat daftar modul P09–P14.';
+      if (argument.trim()) {
+        return 'Materi tidak ditemukan. Gunakan `/materi` untuk melihat daftar Materi 1–7.';
       }
-      return Object.entries(COURSE_MODULES)
-        .map(([id, module]) => `• **${id}:** ${module.title}`)
-        .join('\n') + '\n\nKetik `/materi P09` untuk membaca ringkasan modul.';
+      return Object.values(COURSE_MODULES)
+        .map(module => `• **${module.label}:** ${module.title}`)
+        .join('\n') + '\n\nKetik `/materi 1` sampai `/materi 7` untuk membaca ringkasan materi.';
     }
 
     if (name === 'http') {
@@ -389,11 +420,17 @@ function getLocalReply(message) {
     return `Perintah \`/${name}\` belum tersedia. Ketik \`/help\` untuk melihat perintah yang didukung.`;
   }
 
-  const moduleMatch = normalized.match(/(?:^|\s)p\s?0?(9|1[0-4])(?:\s|$)/);
-  if (moduleMatch) {
-    const moduleId = `P${moduleMatch[1]}`;
-    const module = COURSE_MODULES[moduleId];
-    return `**${moduleId} — ${module.title}**\n${module.summary}`;
+  const materiNumberMatch = normalized.match(/(?:^|\s)(?:materi|modul)\s*([1-7])(?:\s|$)/);
+  if (materiNumberMatch) {
+    const module = COURSE_MODULES[`M${materiNumberMatch[1]}`];
+    return `**${module.label} — ${module.title}**\n${module.summary}`;
+  }
+
+  const legacyMatch = normalized.match(/(?:^|\s)p\s?0?(9|1[0-5])(?:\s|$)/);
+  if (legacyMatch) {
+    const mappedId = normalizeModuleId(`P${legacyMatch[1]}`);
+    const module = COURSE_MODULES[mappedId];
+    return `**${module.label} — ${module.title}**\n${module.summary}`;
   }
 
   if (/\b401\b/.test(normalized) && /\b403\b/.test(normalized)) {
@@ -405,8 +442,11 @@ function getLocalReply(message) {
     return getHttpStatusReply(status);
   }
 
+  if (/\b(milestone|gladi bersih|peer review|collection runner|proyek terpadu|l1|l2|l3|l4|l5)\b/.test(normalized)) {
+    return COURSE_MODULES.M7.summary;
+  }
   if (/\b(authentication|authorization|autentikasi|otorisasi|bearer|token|role|hak akses)\b/.test(normalized)) {
-    return COURSE_MODULES.P10.summary;
+    return COURSE_MODULES.M2.summary;
   }
   if (/\b(database|basis data|sql|query|select|insert|update|delete|primary key|foreign key|relasi|join)\b/.test(normalized)) {
     return 'Database menyimpan data secara terstruktur. SQL dipakai untuk mengelolanya: `SELECT` membaca, `INSERT` menambah, `UPDATE` mengubah, dan `DELETE` menghapus baris. Contoh membaca data: `SELECT id, nama FROM mahasiswa WHERE aktif = true;`. Dalam API, backend menjalankan query lalu mengirim hasil yang diperlukan sebagai JSON. Validasi input dan gunakan parameter query (prepared statements) agar input pengguna tidak disisipkan langsung ke SQL.';
@@ -418,28 +458,28 @@ function getLocalReply(message) {
     return 'Bagian request punya fungsi berbeda: path menentukan resource (mis. `/users/42`), query parameter menyaring atau mengatur hasil (mis. `?limit=10`), header membawa metadata seperti `Authorization` dan `Content-Type`, sedangkan body membawa data yang dikirim, umumnya pada POST, PUT, atau PATCH.';
   }
   if (/\b(hello|hi|halo|hai|selamat pagi|selamat siang|selamat sore|selamat malam)\b/.test(normalized)) {
-    return 'Halo! Saya bisa membantu menjelaskan REST API, Postman, metode HTTP, JSON, autentikasi, database/SQL, pengujian, dan materi P09–P14. Apa yang ingin kamu pelajari?';
+    return 'Halo! Saya bisa membantu menjelaskan REST API, Postman, metode HTTP, JSON, autentikasi, database/SQL, pengujian, milestone proyek terpadu, dan Materi 1–7. Apa yang ingin kamu pelajari?';
   }
   if (/\b(rest|crud|metode http|http method|\bget\b|\bpost\b|\bput\b|\bpatch\b|\bdelete\b)\b/.test(normalized)) {
     return 'REST API menyediakan resource melalui endpoint HTTP. Contoh resource buku: `GET /books` membaca daftar, `GET /books/1` membaca satu buku, `POST /books` membuat, `PATCH /books/1` mengubah sebagian, dan `DELETE /books/1` menghapus. Response umum: 200 untuk berhasil, 201 untuk dibuat, 400 untuk input salah, 401/403 untuk masalah akses, dan 404 jika resource tidak ditemukan.';
   }
   if (/\b(paginasi|pagination|limit|offset|cursor|filter|sorting|sort|versi api|versioning)\b/.test(normalized)) {
-    return COURSE_MODULES.P11.summary;
+    return COURSE_MODULES.M3.summary;
   }
   if (/\b(openapi|swagger|kontrak api|crud|integrasi|schema|paths)\b/.test(normalized)) {
-    return COURSE_MODULES.P12.summary;
+    return COURSE_MODULES.M4.summary;
   }
   if (/\b(testing|pengujian|assertion|collection|regresi|regression|kasus uji)\b/.test(normalized)) {
-    return COURSE_MODULES.P13.summary;
+    return COURSE_MODULES.M5.summary;
   }
   if (/\b(uji negatif|negative test|boundary|batas input|validasi|laporan cacat|bug report)\b/.test(normalized)) {
-    return COURSE_MODULES.P14.summary;
+    return COURSE_MODULES.M6.summary;
   }
   if (/\b(postman|request|response|endpoint|metode http|rest api|api itu|apa itu api)\b/.test(normalized)) {
-    return COURSE_MODULES.P09.summary;
+    return COURSE_MODULES.M1.summary;
   }
   if (/\b(perintah|command|bantuan|help|modul|materi)\b/.test(normalized)) {
-    return 'Ketik `/help` untuk daftar perintah atau `/materi` untuk melihat enam modul P09–P14.';
+    return 'Ketik `/help` untuk daftar perintah atau `/materi` untuk melihat tujuh materi (Materi 1–7).';
   }
 
   return null;
@@ -525,7 +565,7 @@ async function generateAIReply(message, messages, persona) {
         messages: [
           {
             role: 'system',
-            content: `Kamu adalah asisten belajar API RuangAPI. Peran yang diminta: ${String(persona).slice(0, 120)}. Prioritaskan materi praktikum P09–P14: P09 pengenalan API dan Postman; P10 autentikasi Bearer token, role, 401/403; P11 paginasi, filter, sorting, dan versi API; P12 kontrak OpenAPI, CRUD, dan integrasi; P13 collection, assertion, pengujian, dan regresi; P14 uji negatif, batas input, validasi, serta laporan cacat. Jawab akurat, jelas, dan dalam bahasa pengguna (utamakan bahasa Indonesia). Untuk pertanyaan teknis, berikan contoh praktis bila membantu. Sarankan pengujian hanya pada lingkungan yang diizinkan. Jika tidak yakin, jelaskan keterbatasanmu dan jangan mengarang fakta.`
+            content: `Kamu adalah asisten belajar API RuangAPI. Peran yang diminta: ${String(persona).slice(0, 120)}. Prioritaskan materi praktikum Materi 1–7: Materi 1 pengenalan API dan Postman; Materi 2 autentikasi Bearer token, role, 401/403; Materi 3 paginasi, filter, sorting, dan versi API; Materi 4 kontrak OpenAPI, CRUD, dan integrasi; Materi 5 collection, assertion, pengujian, dan regresi; Materi 6 uji negatif, batas input, validasi, serta laporan cacat; Materi 7 milestone proyek API terpadu (menyamakan OpenAPI dengan implementasi, alur client lengkap, test suite minimal 75% operasi + kasus negatif, peer review, serta target minimal 70% tanpa menaruh token mentah di ekspor koleksi). Jawab akurat, jelas, dan dalam bahasa pengguna (utamakan bahasa Indonesia). Untuk pertanyaan teknis, berikan contoh praktis bila membantu. Sarankan pengujian hanya pada lingkungan yang diizinkan. Jika tidak yakin, jelaskan keterbatasanmu dan jangan mengarang fakta.`
           },
           ...conversation
         ]
@@ -768,7 +808,7 @@ function buildOpenAPISpec() {
       },
       '/api/progress': {
         get: {
-          summary: 'Mengambil daftar progres modul P09–P14 milik pengguna',
+          summary: 'Mengambil daftar progres Materi 1–7 (M1–M7) milik pengguna',
           security: [{ BearerAuth: [] }],
           responses: {
             200: { description: 'Daftar status modul' },
@@ -777,7 +817,7 @@ function buildOpenAPISpec() {
           }
         },
         put: {
-          summary: 'Memperbarui status penyelesaian modul P09–P14',
+          summary: 'Memperbarui status penyelesaian Materi 1–7 (M1–M7)',
           security: [{ BearerAuth: [] }],
           requestBody: {
             required: true,
@@ -1133,9 +1173,9 @@ export const server = http.createServer(async (req, res) => {
       }
 
       const parsed = parseJsonObject(await readRequestBody(req));
-      const moduleId = typeof parsed.moduleId === 'string' ? parsed.moduleId.trim().toUpperCase() : '';
+      const moduleId = normalizeModuleId(parsed.moduleId);
       if (!VALID_MODULE_IDS.includes(moduleId)) {
-        return sendJSON(res, 400, { status: 400, error: 'VALIDATION_ERROR', message: 'moduleId harus salah satu dari P09 sampai P14.' });
+        return sendJSON(res, 400, { status: 400, error: 'VALIDATION_ERROR', message: 'moduleId harus salah satu dari M1 sampai M7 (Materi 1 sampai Materi 7).' });
       }
       if (typeof parsed.completed !== 'boolean') {
         return sendJSON(res, 400, { status: 400, error: 'VALIDATION_ERROR', message: 'Field completed harus bertipe boolean.' });

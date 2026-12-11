@@ -196,17 +196,37 @@ test('PUT /api/progress validates moduleId and completed fields', async () => {
 
   const badModule = await dispatchRequest('PUT', '/api/progress', {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ moduleId: 'P99', completed: true })
+    body: JSON.stringify({ moduleId: 'M99', completed: true })
   });
   assert.equal(badModule.status, 400);
 
-  const okProgress = await dispatchRequest('PUT', '/api/progress', {
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ moduleId: 'P09', completed: true })
+  for (const moduleId of ['M1', 'M7']) {
+    const okProgress = await dispatchRequest('PUT', '/api/progress', {
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ moduleId, completed: true })
+    });
+    assert.equal(okProgress.status, 200);
+    assert.equal(okProgress.json.data.module_id, moduleId);
+    assert.equal(okProgress.json.data.completed, true);
+  }
+});
+
+test('POST /api/chat supports /materi 1 and /materi 7 local replies', async () => {
+  const token = createSignedToken({
+    sub: 'ayu123',
+    role: 'mahasiswa',
+    name: 'Ayu',
+    exp: Math.floor(Date.now() / 1000) + 3600
   });
-  assert.equal(okProgress.status, 200);
-  assert.equal(okProgress.json.data.module_id, 'P09');
-  assert.equal(okProgress.json.data.completed, true);
+
+  const m7Res = await dispatchRequest('POST', '/api/chat', {
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message: '/materi 7', botId: 'bot-koding' })
+  });
+  assert.equal(m7Res.status, 200);
+  assert.equal(m7Res.json.source, 'local');
+  assert.match(m7Res.json.reply, /Materi 7/);
+  assert.match(m7Res.json.reply, /Milestone/);
 });
 
 test('Static file server serves public assets and blocks internal files with 404', async () => {
@@ -214,7 +234,7 @@ test('Static file server serves public assets and blocks internal files with 404
   assert.equal(indexRes.status, 200);
   assert.match(indexRes.text, /RuangAPI/);
 
-  for (const moduleImage of ['modul-p09.jpg', 'modul-p10.jpg', 'modul-p11.jpg', 'modul-p12.jpg', 'modul-p13.jpg', 'modul-p14.jpg']) {
+  for (const moduleImage of ['modul-p09.jpg', 'modul-p10.jpg', 'modul-p11.jpg', 'modul-p12.jpg', 'modul-p13.jpg', 'modul-p14.jpg', 'modul-7.jpg']) {
     const imgRes = await dispatchRequest('GET', `/images/${moduleImage}`);
     assert.equal(imgRes.status, 200, `Expected 200 for /images/${moduleImage}`);
     assert.equal(imgRes.headers['Content-Type'], 'image/jpeg');

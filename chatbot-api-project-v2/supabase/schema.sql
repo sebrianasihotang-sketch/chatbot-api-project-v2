@@ -30,7 +30,7 @@ grant all on table public.ruangapi_chat_messages to service_role;
 
 create table if not exists public.ruangapi_progress (
   username text not null,
-  module_id text not null check (module_id in ('P09', 'P10', 'P11', 'P12', 'P13', 'P14')),
+  module_id text not null check (module_id in ('M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'P09', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15')),
   completed boolean not null default true,
   updated_at timestamptz not null default now(),
   primary key (username, module_id)
